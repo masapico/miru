@@ -221,3 +221,45 @@ test("列名なしの CSV に列名を付ける・列名の変更", () => {
   assert.deepEqual(jsonl.columns, ["短い名前", "b"]);
   assert.deepEqual(jsonl.sourceColumns, ["very.long.name", "b"]);
 });
+
+test("利用者が指定した色(colorKey・cfg.colors)", () => {
+  const { ctx } = load("月,地域,件数,日数\n2026-04,東京,10,3\n2026-04,大阪,5,4\n2026-05,東京,12,2\n2026-05,名古屋,7,5\n", "c.csv");
+  const base = { chartType: "line", x: "月", agg: "sum", bucket: "month", display };
+
+  // 系列分割なし: Y 列ごとのキー。指定がなければ color は null で、自動の色(colorIndex)は従来どおり
+  const plain = T.build(ctx, Object.assign({}, base, { ys: [{ name: "件数", color: 0 }, { name: "日数", color: 1 }] }));
+  assert.deepEqual(plain.series.map((s) => s.colorKey), [T.colorKey("y", "件数"), T.colorKey("y", "日数")]);
+  assert.deepEqual(plain.series.map((s) => s.color), [null, null]);
+  assert.deepEqual(plain.series.map((s) => s.colorIndex), [0, 1]);
+
+  const colored = T.build(ctx, Object.assign({}, base, { ys: [{ name: "件数", color: 0 }, { name: "日数", color: 1 }], colors: { [T.colorKey("y", "日数")]: "#123456" } }));
+  assert.deepEqual(colored.series.map((s) => s.color), [null, "#123456"]);
+  assert.deepEqual(colored.series.map((s) => s.colorIndex), [0, 1]);
+
+  // 件数
+  const count = T.build(ctx, Object.assign({}, base, { ys: [], agg: "count" }));
+  assert.equal(count.series[0].colorKey, T.colorKey("y", null));
+  assert.equal(T.colorKey("y", null), "y\u0000#count");
+
+  // 系列分割・Y が 1 列: 分割列と値のキー(Y 列を替えても同じ)
+  const colors = { [T.colorKey("g", "地域", "大阪")]: "#ff0000" };
+  const split = T.build(ctx, Object.assign({}, base, { ys: [{ name: "件数" }], split: "地域", colors }));
+  const osaka = split.series.find((s) => s.label === "大阪");
+  assert.equal(osaka.colorKey, "g\u0000地域\u0000大阪");
+  assert.equal(osaka.color, "#ff0000");
+  const split2 = T.build(ctx, Object.assign({}, base, { ys: [{ name: "日数" }], split: "地域", colors }));
+  assert.equal(split2.series.find((s) => s.label === "大阪").color, "#ff0000");
+
+  // 絞り込みで系列が減っても、値の色は変わらない
+  const filtered = T.build(ctx, Object.assign({}, base, { ys: [{ name: "件数" }], split: "地域", colors, filter: { col: "地域", values: ["大阪"] } }));
+  assert.equal(filtered.series.length, 1);
+  assert.equal(filtered.series[0].color, "#ff0000");
+  assert.equal(filtered.series[0].colorIndex, osaka.colorIndex);
+
+  // 系列分割・Y が複数: 分割値 × Y 列ごと
+  const multi = T.build(ctx, Object.assign({}, base, { ys: [{ name: "件数" }, { name: "日数" }], split: "地域", colors: { [T.colorKey("s", "東京", "日数")]: "#00ff00" } }));
+  const tokyoDays = multi.series.find((s) => s.label === "東京 - 日数");
+  assert.equal(tokyoDays.colorKey, "s\u0000東京\u0000日数");
+  assert.equal(tokyoDays.color, "#00ff00");
+  assert.equal(multi.series.filter((s) => s.color).length, 1);
+});

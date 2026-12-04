@@ -38,9 +38,19 @@
   }
 
   /**
+   * 利用者が指定した色(cfg.colors)のキー。どの系列・項目を同じものとみなすかを決める
+   *   y: 系列分割なし(Y 列名。件数は null)  g: 系列分割あり・Y が 1 列(分割列, 値)
+   *   s: 系列分割あり・Y が複数(分割値, Y 列名)  p: 円グラフ(X 列, ラベル)
+   */
+  function colorKey(kind, a, b) {
+    if (kind === "y") return "y\u0000" + (a === null || a === undefined ? "#count" : a);
+    return kind + "\u0000" + a + "\u0000" + (b === null || b === undefined ? "#count" : b);
+  }
+
+  /**
    * @param ctx  {cols: {name: colDef}, mat: {name: materialized}, rowCount}
    * @param cfg  {chartType, chartTypeRight, x, ys:[{name, right, color}], split, agg, bucket, from, to,
-   *              filter:{col, values:[]}|null, display:{tz, calendar, fyStart}}
+   *              filter:{col, values:[]}|null, display:{tz, calendar, fyStart}, colors:{colorKey: "#rrggbb"}}
    */
   function build(ctx, cfg) {
     var notes = [];
@@ -146,10 +156,13 @@
           yName: y.name,
           axis: y.right ? "y2" : "y",
           colorIndex: g !== null ? (ys.length > 1 ? series.length : groups.colorOf(g)) : (y.color != null ? y.color : k),
+          colorKey: g === null ? colorKey("y", y.name) : ys.length > 1 ? colorKey("s", g, y.name) : colorKey("g", cfg.split, g),
           values: y.name === null ? null : ctx.mat[y.name].values,
         });
       });
     });
+    var colors = cfg.colors || {};
+    series.forEach(function (s) { s.color = colors[s.colorKey] || null; });
     var seriesOfGroup = {};
     series.forEach(function (s) {
       var key = s.group === null ? "" : s.group;
@@ -311,6 +324,8 @@
         label: s.label,
         axis: s.axis,
         colorIndex: s.colorIndex,
+        colorKey: s.colorKey,
+        color: s.color,
         yName: s.yName,
         data: s.data,
         summary: {
@@ -366,6 +381,7 @@
     MAX_SERIES: MAX_SERIES,
     AGG_LABEL: AGG_LABEL,
     build: build,
+    colorKey: colorKey,
     toTable: toTable,
     toCSV: toCSV,
   };

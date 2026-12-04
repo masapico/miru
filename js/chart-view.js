@@ -8,6 +8,7 @@
   // DADS プリミティブカラーから選定。色覚多様性シミュレーションで隣接ペアの識別性を検証済み
   // blue-600, orange-600, green-600, magenta-600, yellow-700, purple-600, cyan-600, red-900
   var PALETTE = ["#3460fb", "#fb5b01", "#259d63", "#db00db", "#b78f00", "#8843e1", "#00a3bf", "#ce0000"];
+  var PALETTE_NAMES = ["青", "橙", "緑", "赤紫", "黄土", "紫", "水色", "赤"];
   var TEXT = "#333333";     // solid-gray-800
   var MUTED = "#666666";    // solid-gray-600
   var GRID = "#e6e6e6";     // solid-gray-100
@@ -293,6 +294,11 @@
     return PALETTE[((i % PALETTE.length) + PALETTE.length) % PALETTE.length];
   }
 
+  /** 系列の色: 利用者の指定(s.color)があればそれ、なければ自動の色 */
+  function seriesColor(s) {
+    return s.color || color(s.colorIndex);
+  }
+
   function alpha(hex, a) {
     var n = parseInt(hex.slice(1), 16);
     return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
@@ -319,8 +325,10 @@
   function isBarType(t) { return t === "bar" || t === "stacked"; }
   function byDatasetIndex(a, b) { return a.datasetIndex - b.datasetIndex; }
 
-  /** 円グラフ: 9 件以上は上位 7 件 + その他 */
-  function pieData(res) {
+  var OTHER_GRAY = "#949494";
+
+  /** 円グラフ: 9 件以上は上位 7 件 + その他。各項目の色(指定があればそれ)も決める */
+  function pieData(res, colors) {
     var s = res.series[0];
     var items = res.labels.map(function (l, i) { return { label: l, value: s.data[i] || 0, i: i }; })
       .filter(function (it) { return it.value > 0; });
@@ -334,6 +342,12 @@
       notes.push("項目が多いため、上位 " + (PALETTE.length - 1) + " 件以外を「その他」にまとめました。");
       items = head;
     }
+    colors = colors || {};
+    items.forEach(function (it, k) {
+      it.key = window.VizTransform.colorKey("p", res.xName, it.label);
+      it.auto = it.i === -1 ? OTHER_GRAY : color(k);
+      it.color = colors[it.key] || it.auto;
+    });
     return { items: items, notes: notes };
   }
 
@@ -387,7 +401,8 @@
    * Chart.js の設定を組み立てる(画面描画と SVG 出力で共用)
    * @param {object} res  VizTransform.build の結果
    * @param {object} o    {chartType, chartTypeRight, labels, beginAtZero, showPoints, legend, gapFactor, display}
-   * @returns {{config: object, notes: string[], axisTitles: {x, y, y2}}}
+   * @returns {{config: object, notes: string[], axisTitles: {x, y, y2}, items: {key, label, color, auto}[]}}
+   *   items は描いた項目(円グラフはスライス、ほかは系列)と色。画面で色を変える一覧に使う
    */
   function buildConfig(res, o) {
     var notes = [];
@@ -397,7 +412,7 @@
     var config;
 
     if (leftType === "pie") {
-      var pd = pieData(res);
+      var pd = pieData(res, o.colors);
       notes = pd.notes;
       config = {
         type: "doughnut",
@@ -406,7 +421,7 @@
           datasets: [{
             label: res.series[0].label,
             data: pd.items.map(function (it) { return it.value; }),
-            backgroundColor: pd.items.map(function (it, k) { return it.i === -1 ? "#949494" : color(k); }),
+            backgroundColor: pd.items.map(function (it) { return it.color; }),
             borderColor: "#ffffff",
             borderWidth: 2,
           }],
@@ -430,7 +445,8 @@
         },
         plugins: [bgPlugin, footerPlugin],
       };
-      return { config: config, notes: notes, axisTitles: auto };
+      var pieItems = pd.items.map(function (it) { return { key: it.key, label: it.label, color: it.color, auto: it.auto }; });
+      return { config: config, notes: notes, axisTitles: auto, items: pieItems };
     }
 
     var isTime = res.xKind === "time";
@@ -452,7 +468,7 @@
     var datasets = res.series.map(function (s, i) {
       var t = typeOf(s.axis);
       var kind = CJS_KIND[t];
-      var c = color(s.colorIndex);
+      var c = seriesColor(s);
       var ds = {
         type: kind,
         label: s.label,
@@ -605,7 +621,10 @@
       plugins: [bgPlugin, footerPlugin, notesPlugin],
     };
     if (hasRight) notes.push("右軸を使用しています。左右で目盛が異なるため、線の交差や高さの比較には意味がない点に注意してください。");
-    return { config: config, notes: notes, axisTitles: auto };
+    var items = res.series.map(function (s) {
+      return { key: s.colorKey, label: s.label, color: seriesColor(s), auto: color(s.colorIndex) };
+    });
+    return { config: config, notes: notes, axisTitles: auto, items: items };
   }
 
   /**
@@ -614,7 +633,7 @@
    */
   function render(canvas, res, o) {
     var b = buildConfig(res, o);
-    return { chart: new Chart(canvas, b.config), notes: b.notes, axisTitles: b.axisTitles };
+    return { chart: new Chart(canvas, b.config), notes: b.notes, axisTitles: b.axisTitles, items: b.items };
   }
 
   /* ---------- SVG 出力 ---------- */
@@ -700,6 +719,6 @@
   window.VizChart = {
     render: render, buildConfig: buildConfig, exportSVG: exportSVG, autoAxisTitles: autoAxisTitles,
     noteAt: noteAt, valueAt: valueAt,
-    wrapText: wrapText, PALETTE: PALETTE, color: color, fmtNum: fmtNum,
+    wrapText: wrapText, PALETTE: PALETTE, PALETTE_NAMES: PALETTE_NAMES, color: color, seriesColor: seriesColor, fmtNum: fmtNum,
   };
 })();

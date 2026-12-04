@@ -32,6 +32,7 @@
     annotations: [],     // グラフ上のコメント {id, x, y, axis, text, dx, dy}。x はデータの値(カテゴリ軸はラベル)
     noteSeq: 0,
     noteMode: false,
+    colors: {},          // 利用者が指定した色 {colorKey: "#rrggbb"}(VizTransform.colorKey)。ファイルを読み直すと消える
   };
 
   /* ---------- DOM ヘルパー ---------- */
@@ -222,6 +223,8 @@
     destroyChart();
     clearBanners();
     clearNotes();
+    state.colors = {};
+    closeColorPicker();
     $("load-result").hidden = true;
     $("viz-section").hidden = true;
   }
@@ -547,6 +550,7 @@
     [state.yChecked, state.yRight].forEach(function (set) {
       if (set.delete(old)) set.add(name);
     });
+    renameColorKeys(old, name);
     // 選択中の列は、選択肢の値を新しい列名に書き換えて選択を保つ
     ["x-col", "split-col", "filter-col"].forEach(function (id) {
       var sel = $(id);
@@ -679,6 +683,7 @@
 
     if (isNewFile) {
       clearNotes();
+      state.colors = {};
       LABEL_INPUTS.forEach(function (id) { $(id).value = ""; });
       document.querySelector('input[name="chartType"][value="line"]').checked = true;
     }
@@ -793,8 +798,8 @@
       var main = makeCheckbox(c.name, { checked: checked, "data-y": c.name, id: "y-" + i });
       var right = makeCheckbox("右軸", { checked: state.yRight.has(c.name), "data-y-right": c.name, disabled: !checked, "aria-label": "「" + c.name + "」を右軸に表示" }, "sm");
       right.classList.add("app-y-right");
-      var sw = el("span", { className: "app-swatch", "aria-hidden": "true" });
-      sw.style.background = V.color(numericColorIndex(c.name));
+      var key = T.colorKey("y", c.name);
+      var sw = makeSwatchButton(key, state.colors[key] || V.color(numericColorIndex(c.name)), c.name, V.color(numericColorIndex(c.name)));
       box.appendChild(el("div", { className: "app-y-row" }, [sw, main, right]));
     });
     enforceYLimit();
@@ -923,6 +928,7 @@
         source: $("chart-source").value,
       },
       annotations: state.annotations.map(function (n) { return Object.assign({}, n); }),
+      colors: Object.assign({}, state.colors),
       beginAtZero: $("begin-zero").checked,
       showPoints: $("show-points").checked,
       legend: $("legend-pos").value,
@@ -960,6 +966,7 @@
     setToolbarEnabled(false);
     setNoteMode(false);
     renderNoteList();
+    renderColorList([]);
   }
 
   function setToolbarEnabled(on) {
@@ -1000,6 +1007,7 @@
     $("btn-note-mode").disabled = cfg.chartType === "pie";
     setNoteMode(state.noteMode && cfg.chartType !== "pie");
     renderNoteList();
+    renderColorList(out.items || []);
 
     // メタ情報・注意書き
     var meta = "対象 " + res.rowsUsed.toLocaleString("ja-JP") + " / " + res.rowsTotal.toLocaleString("ja-JP") + " 行";
@@ -1047,7 +1055,7 @@
     var pie = state.lastCfg.chartType === "pie";
     res.series.forEach(function (s) {
       var sw = el("span", { className: "app-swatch", "aria-hidden": "true" });
-      sw.style.background = pie ? "transparent" : V.color(s.colorIndex);
+      sw.style.background = pie ? "transparent" : V.seriesColor(s);
       if (pie) sw.hidden = true;
       tbody.appendChild(el("tr", null, [
         el("th", { scope: "row" }, [sw, " " + s.label + (s.axis === "y2" ? "(右軸)" : "")]),
@@ -1058,6 +1066,134 @@
         el("td", { className: "app-num", text: V.fmtNum(s.summary.last) }),
       ]));
     });
+  }
+
+  /* ---------- 表示項目の色 ---------- */
+
+  /** 表示項目の色の一覧(描いた系列・円グラフのスライスごとに色見本のボタン) */
+  function renderColorList(items) {
+    var list = $("color-list");
+    list.textContent = "";
+    $("color-section").hidden = !items.length;
+    items.forEach(function (it) {
+      list.appendChild(el("li", { className: "app-color-item" }, [
+        makeSwatchButton(it.key, it.color, it.label, it.auto),
+        el("span", { className: "app-color-label", text: it.label }),
+        state.colors[it.key] ? el("span", { className: "app-text-muted app-color-state", text: "(指定)" }) : null,
+      ]));
+    });
+  }
+
+  /** 押すと色を選ぶポップオーバーを開く色見本 */
+  function makeSwatchButton(key, hex, label, auto) {
+    var b = el("button", {
+      type: "button", className: "app-swatch app-swatch-button", dataset: { colorKey: key },
+      "aria-haspopup": "dialog", "aria-expanded": "false",
+      "aria-label": "「" + label + "」の色を変更(いまの色: " + colorName(hex) + ")",
+      title: "色を変更",
+    });
+    b.style.background = hex;
+    b.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (colorPop && colorPop.anchor === b) { closeColorPicker(); return; }
+      openColorPicker(b, key, hex, label, auto);
+    });
+    return b;
+  }
+
+  function colorName(hex) {
+    var i = V.PALETTE.indexOf(String(hex).toLowerCase());
+    return i >= 0 ? V.PALETTE_NAMES[i] : String(hex);
+  }
+
+  var colorPop = null; // {node, anchor}
+
+  function closeColorPicker(focusBack) {
+    if (!colorPop) return;
+    var p = colorPop;
+    colorPop = null;
+    p.node.remove();
+    p.anchor.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", onColorPopOutside, true);
+    document.removeEventListener("keydown", onColorPopKey, true);
+    if (focusBack && document.body.contains(p.anchor)) p.anchor.focus();
+  }
+
+  function onColorPopOutside(e) {
+    if (colorPop && !colorPop.node.contains(e.target) && e.target !== colorPop.anchor) closeColorPicker();
+  }
+
+  function onColorPopKey(e) {
+    if (e.key === "Escape" && colorPop) { e.preventDefault(); e.stopPropagation(); closeColorPicker(true); }
+  }
+
+  function setItemColor(key, hex) {
+    if (hex) state.colors[key] = hex.toLowerCase(); else delete state.colors[key];
+    // Y 列一覧の色見本も合わせる
+    // キーに含む \u0000 は CSS.escape で U+FFFD になり、属性セレクタで探せないので dataset で比べる
+    var yb = Array.prototype.filter.call($("y-list").querySelectorAll("[data-color-key]"), function (b) {
+      return b.dataset.colorKey === key;
+    })[0];
+    if (yb) {
+      var name = key.slice(2);
+      yb.style.background = state.colors[key] || V.color(numericColorIndex(name));
+    }
+    scheduleRender(0);
+  }
+
+  /** 色を選ぶポップオーバー: パレット 8 色・任意の色・自動に戻す */
+  function openColorPicker(anchor, key, hex, label, auto) {
+    closeColorPicker();
+    var cur = String(state.colors[key] || "").toLowerCase();
+    var grid = el("div", { className: "app-color-grid", role: "group", "aria-label": "パレットの色" });
+    V.PALETTE.forEach(function (c, i) {
+      var b = el("button", {
+        type: "button", className: "app-color-choice", "aria-pressed": cur === c ? "true" : "false",
+        "aria-label": V.PALETTE_NAMES[i], title: V.PALETTE_NAMES[i],
+        onclick: function () { setItemColor(key, c); closeColorPicker(true); },
+      });
+      b.style.background = c;
+      grid.appendChild(b);
+    });
+    var custom = el("input", { type: "color", className: "app-color-input", id: "color-pop-input", value: cur || hex || auto || "#3460fb" });
+    custom.addEventListener("change", function () { setItemColor(key, custom.value); closeColorPicker(true); });
+    var reset = el("button", {
+      className: "dads-button", "data-type": "text", "data-size": "xs", type: "button", text: "自動に戻す",
+      disabled: !state.colors[key],
+      onclick: function () { setItemColor(key, null); closeColorPicker(true); },
+    });
+    var node = el("div", { className: "app-color-pop", role: "dialog", "aria-label": "「" + label + "」の色" }, [
+      el("p", { className: "app-color-pop-title", text: label }),
+      grid,
+      el("div", { className: "app-color-pop-row" }, [
+        el("label", { className: "app-color-custom", for: "color-pop-input" }, [custom, "その他の色"]),
+        reset,
+      ]),
+    ]);
+    document.body.appendChild(node);
+    var r = anchor.getBoundingClientRect();
+    var w = node.offsetWidth;
+    var left = Math.min(Math.max(8, r.left + window.scrollX), window.scrollX + document.documentElement.clientWidth - w - 8);
+    node.style.left = left + "px";
+    node.style.top = (r.bottom + window.scrollY + 6) + "px";
+    anchor.setAttribute("aria-expanded", "true");
+    colorPop = { node: node, anchor: anchor };
+    document.addEventListener("pointerdown", onColorPopOutside, true);
+    document.addEventListener("keydown", onColorPopKey, true);
+    var first = grid.querySelector('[aria-pressed="true"]') || grid.firstChild;
+    first.focus();
+  }
+
+  /** 列名を変えたとき、色のキーに含まれる列名を付け替える */
+  function renameColorKeys(old, name) {
+    var next = {};
+    Object.keys(state.colors).forEach(function (k) {
+      var p = k.split("\u0000");
+      if ((p[0] === "y" || p[0] === "g" || p[0] === "p") && p[1] === old) p[1] = name;
+      else if (p[0] === "s" && p[2] === old) p[2] = name;
+      next[p.join("\u0000")] = state.colors[k];
+    });
+    state.colors = next;
   }
 
   /* ---------- グラフ上のコメント ---------- */

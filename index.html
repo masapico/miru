@@ -261,7 +261,7 @@
           <legend class="dads-form-control-label__legend">
             <span class="dads-form-control-label__label">Y 軸(縦軸)に表示する数値</span>
           </legend>
-          <p id="y-help" class="dads-form-control-label__support-text">最大 8 列まで選択できます</p>
+          <p id="y-help" class="dads-form-control-label__support-text">最大 8 列まで選択できます。色見本を押すと色を変えられます</p>
           <div class="dads-form-control-label__field app-y-list" id="y-list"></div>
         </fieldset>
 
@@ -494,6 +494,12 @@
           </div>
           <p class="app-text-muted">コメントは PNG・SVG 保存にも入ります。X 軸の列を変えたり、ファイルを読み直したりすると消えます。</p>
           <ol class="app-note-list" id="note-list"></ol>
+        </div>
+
+        <div id="color-section" hidden>
+          <h3 class="app-subheading">表示項目の色</h3>
+          <p class="app-text-muted">色見本を押すと、項目ごとに色を変えられます(PNG・SVG 保存にも反映)。ファイルを読み直すと自動の色に戻ります。</p>
+          <ul class="app-color-list" id="color-list"></ul>
         </div>
 
         <h3 class="app-subheading">系列ごとの要約</h3>

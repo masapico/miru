@@ -401,6 +401,105 @@ code {
   vertical-align: middle;
 }
 
+/* 色見本のボタン(押すと色を選ぶポップオーバーを開く) */
+.app-swatch-button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.app-swatch-button:hover {
+  box-shadow: 0 0 0 2px var(--app-surface), 0 0 0 3px var(--app-text);
+}
+
+.app-color-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-color-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.app-color-label {
+  overflow-wrap: anywhere;
+}
+
+.app-color-pop {
+  position: absolute;
+  z-index: 100;
+  width: max-content;
+  padding: 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.app-color-pop-title {
+  max-width: 240px;
+  margin: 0 0 8px;
+  font-size: calc(14 / 16 * 1rem);
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.app-color-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 32px);
+  gap: 8px;
+}
+
+.app-color-choice {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid var(--app-surface);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--app-border);
+  cursor: pointer;
+}
+
+.app-color-choice[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--app-text);
+}
+
+.app-color-pop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.app-color-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(14 / 16 * 1rem);
+  cursor: pointer;
+}
+
+.app-color-input {
+  width: 32px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
 .app-field-pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
