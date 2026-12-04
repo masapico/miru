@@ -29,6 +29,9 @@
     lastRes: null,
     yChecked: new Set(),
     yRight: new Set(),
+    annotations: [],     // グラフ上のコメント {id, x, y, axis, text, dx, dy}。x はデータの値(カテゴリ軸はラベル)
+    noteSeq: 0,
+    noteMode: false,
   };
 
   /* ---------- DOM ヘルパー ---------- */
@@ -218,6 +221,7 @@
     hideLoading();
     destroyChart();
     clearBanners();
+    clearNotes();
     $("load-result").hidden = true;
     $("viz-section").hidden = true;
   }
@@ -654,7 +658,7 @@
     var defaultX = colsOfType(["datetime"])[0] || colsOfType(["category"])[0] || colsOfType(["number"])[0] || xCandidates[0];
     var xVal = !isNewFile && prevX && state.cols[prevX] ? prevX : defaultX && defaultX.name;
     mountSelect("x-col", xCandidates.map(function (c) { return [c.name, colLabel(c)]; }), xVal, { "aria-describedby": "x-col-help" })
-      .addEventListener("change", function () { onXChange(); });
+      .addEventListener("change", function () { clearNotes(); onXChange(); });
 
     if (isNewFile) {
       state.yChecked = new Set();
@@ -674,6 +678,7 @@
       .addEventListener("change", onSettingsChange);
 
     if (isNewFile) {
+      clearNotes();
       LABEL_INPUTS.forEach(function (id) { $(id).value = ""; });
       document.querySelector('input[name="chartType"][value="line"]').checked = true;
     }
@@ -917,6 +922,7 @@
         note: $("chart-note").value,
         source: $("chart-source").value,
       },
+      annotations: state.annotations.map(function (n) { return Object.assign({}, n); }),
       beginAtZero: $("begin-zero").checked,
       showPoints: $("show-points").checked,
       legend: $("legend-pos").value,
@@ -952,10 +958,12 @@
     $("chart-notes").textContent = "";
     $("summary-rows").textContent = "";
     setToolbarEnabled(false);
+    setNoteMode(false);
+    renderNoteList();
   }
 
   function setToolbarEnabled(on) {
-    ["btn-reset-zoom", "btn-png", "btn-svg", "btn-csv"].forEach(function (id) { $(id).disabled = !on; });
+    ["btn-reset-zoom", "btn-png", "btn-svg", "btn-csv", "btn-note-mode"].forEach(function (id) { $(id).disabled = !on; });
   }
 
   function renderChart() {
@@ -989,6 +997,9 @@
     state.lastCfg = cfg;
     setToolbarEnabled(true);
     $("btn-reset-zoom").disabled = cfg.chartType === "pie";
+    $("btn-note-mode").disabled = cfg.chartType === "pie";
+    setNoteMode(state.noteMode && cfg.chartType !== "pie");
+    renderNoteList();
 
     // メタ情報・注意書き
     var meta = "対象 " + res.rowsUsed.toLocaleString("ja-JP") + " / " + res.rowsTotal.toLocaleString("ja-JP") + " 行";
@@ -1049,6 +1060,157 @@
     });
   }
 
+  /* ---------- グラフ上のコメント ---------- */
+
+  function clearNotes() {
+    state.annotations = [];
+    renderNoteList();
+    refreshNotes();
+  }
+
+  function findNote(id) {
+    return state.annotations.filter(function (n) { return n.id === id; })[0] || null;
+  }
+
+  /** 集計をやり直さずに、コメントだけ描き直す(SVG 保存用の設定も合わせる) */
+  function refreshNotes() {
+    var copy = state.annotations.map(function (n) { return Object.assign({}, n); });
+    if (state.lastCfg) state.lastCfg.annotations = copy;
+    var c = state.chart;
+    if (!c || !c.config.options.plugins.vizNotes) return;
+    var hasRight = !!c.scales.y2;
+    c.config.options.plugins.vizNotes.items = copy.map(function (n) {
+      return Object.assign(n, { axis: n.axis === "y2" && hasRight ? "y2" : "y" });
+    });
+    c.update("none");
+  }
+
+  /** コメントの追加モード。モード中はドラッグでのパンを止める */
+  function setNoteMode(on) {
+    state.noteMode = !!on;
+    var btn = $("btn-note-mode");
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.setAttribute("data-type", on ? "solid-fill" : "outline");
+    btn.textContent = on ? "コメントの追加を終える" : "コメントを追加";
+    $("chart").parentNode.classList.toggle("app-note-mode", !!on);
+    $("chart-help").hidden = !!on;
+    $("note-mode-help").hidden = !on;
+    var c = state.chart;
+    var zoom = c && c.config.options.plugins.zoom;
+    if (zoom && zoom.pan && zoom.pan.enabled === !!on) {
+      zoom.pan.enabled = !on;
+      c.update("none");
+    }
+  }
+
+  function notePosLabel(n) {
+    var res = state.lastRes, cfg = state.lastCfg;
+    var xs = n.x;
+    if (res && res.xKind === "time" && typeof n.x === "number") xs = D.format(n.x, res.xGran || "second", cfg.display);
+    else if (typeof n.x === "number") xs = V.fmtNum(n.x);
+    return "X: " + xs + " / Y: " + V.fmtNum(n.y) + (n.axis === "y2" ? "(右軸)" : "");
+  }
+
+  function renderNoteList() {
+    var list = $("note-list");
+    list.textContent = "";
+    $("note-section").hidden = !state.annotations.length;
+    state.annotations.forEach(function (n, i) {
+      var inputId = "note-text-" + n.id;
+      var ta = el("textarea", {
+        id: inputId, className: "dads-input-text__input app-input-full app-textarea", rows: "2",
+        "aria-label": "コメント " + (i + 1) + " の文字", placeholder: "コメントの文字を入力",
+        oninput: function () { n.text = ta.value; refreshNotes(); },
+      });
+      ta.value = n.text;
+      list.appendChild(el("li", { className: "app-note-item", dataset: { noteId: String(n.id) } }, [
+        el("p", { className: "app-note-pos", text: (i + 1) + ". " + notePosLabel(n) }),
+        el("span", { className: "dads-input-text" }, [ta]),
+        el("button", {
+          className: "dads-button", "data-type": "text", "data-size": "xs", type: "button", text: "削除",
+          "aria-label": "コメント " + (i + 1) + " を削除",
+          onclick: function () {
+            state.annotations = state.annotations.filter(function (m) { return m !== n; });
+            renderNoteList();
+            refreshNotes();
+          },
+        }),
+      ]));
+    });
+  }
+
+  function addNoteAt(px, py) {
+    var v = V.valueAt(state.chart, px, py);
+    if (!v || v.x === undefined || v.x === null || isNaN(v.y)) return;
+    var n = { id: ++state.noteSeq, x: v.x, y: v.y, axis: v.axis, text: "", dx: 60, dy: -56 };
+    state.annotations.push(n);
+    renderNoteList();
+    refreshNotes();
+    var ta = $("note-text-" + n.id);
+    if (ta) ta.focus();
+  }
+
+  /** キャンバス上の位置(Chart.js の座標) */
+  function canvasPos(e) {
+    var canvas = $("chart");
+    var r = canvas.getBoundingClientRect();
+    var c = state.chart;
+    var sx = c && r.width ? c.width / r.width : 1;
+    var sy = c && r.height ? c.height / r.height : 1;
+    return { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy };
+  }
+
+  function hookNoteEvents() {
+    var canvas = $("chart");
+    var drag = null;   // 吹き出しをドラッグ中 {note, sx, sy, dx0, dy0}
+    var press = null;  // クリック判定用の押した位置
+    var raf = 0;
+
+    canvas.addEventListener("pointerdown", function (e) {
+      if (!state.noteMode || !state.chart || e.button !== 0) return;
+      var p = canvasPos(e);
+      var n = findNote(V.noteAt(state.chart, p.x, p.y));
+      if (n) {
+        drag = { note: n, sx: p.x, sy: p.y, dx0: n.dx, dy0: n.dy };
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 捕捉できなくてもドラッグは続ける */ }
+        e.preventDefault();
+      } else {
+        press = p;
+      }
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      if (!state.noteMode || !state.chart) return;
+      var p = canvasPos(e);
+      if (!drag) {
+        canvas.style.cursor = V.noteAt(state.chart, p.x, p.y) !== null ? "move" : "";
+        return;
+      }
+      drag.note.dx = Math.round(drag.dx0 + p.x - drag.sx);
+      drag.note.dy = Math.round(drag.dy0 + p.y - drag.sy);
+      if (!raf) raf = requestAnimationFrame(function () { raf = 0; refreshNotes(); });
+    });
+    function end(e) {
+      if (drag) {
+        drag = null;
+        if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+        return;
+      }
+      if (press && e.type === "pointerup" && state.noteMode && state.chart) {
+        var p = canvasPos(e);
+        if (Math.abs(p.x - press.x) < 5 && Math.abs(p.y - press.y) < 5) addNoteAt(p.x, p.y);
+      }
+      press = null;
+    }
+    canvas.addEventListener("pointerup", end);
+    canvas.addEventListener("pointercancel", end);
+
+    $("btn-note-mode").addEventListener("click", function () { setNoteMode(!state.noteMode); });
+    $("note-clear").addEventListener("click", clearNotes);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && state.noteMode) { canvas.style.cursor = ""; setNoteMode(false); }
+    });
+  }
+
   /* ---------- 出力 ---------- */
 
   function baseName() {
@@ -1102,6 +1264,7 @@
     $("file-upload").addEventListener("viz-files-change", onFilesChange);
     $("btn-reset-zoom").addEventListener("click", function () { if (state.chart && state.chart.resetZoom) state.chart.resetZoom(); });
     $("btn-png").addEventListener("click", savePNG);
+    hookNoteEvents();
     $("btn-svg").addEventListener("click", saveSVG);
     $("btn-csv").addEventListener("click", saveCSV);
     $("range-clear").addEventListener("click", function () { $("range-from").value = ""; $("range-to").value = ""; onSettingsChange(); });

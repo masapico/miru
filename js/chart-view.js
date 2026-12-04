@@ -129,6 +129,161 @@
     defaults: { position: "bottom", weight: 3000, fullSize: true, texts: [] },
   };
 
+  /* ---------- グラフ上のコメント(点 + 引き出し線 + 吹き出し) ---------- */
+
+  var NOTE_FONT = { size: 12, lineHeight: 1.45 };
+  var NOTE_PAD = { x: 8, y: 5 };
+  var NOTE_MAX_W = 240;
+  var NOTE_SNAP_PX = 12;
+
+  function isCategoryScale(scale) { return scale && scale.type === "category"; }
+
+  /** コメントの x 値(カテゴリ軸はラベル)を画素位置にする。描けないときは null */
+  function noteXPixel(chart, x) {
+    var xs = chart.scales.x;
+    if (!xs) return null;
+    if (isCategoryScale(xs)) {
+      var idx = (chart.data.labels || []).indexOf(x);
+      if (idx < 0 || idx < xs.min || idx > xs.max) return null;
+      return xs.getPixelForValue(idx);
+    }
+    if (typeof x !== "number" || x < xs.min || x > xs.max) return null;
+    return xs.getPixelForValue(x);
+  }
+
+  /** 角丸の四角のパス(canvas2svg に roundRect がないため arcTo で描く) */
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  }
+
+  var notesPlugin = {
+    id: "vizNotes",
+    afterDatasetsDraw: function (chart, args, opts) {
+      var hits = [];
+      chart.$vizNotes = hits;
+      var items = (opts && opts.items) || [];
+      if (!items.length) return;
+      var ctx = chart.ctx;
+      var area = chart.chartArea;
+      var lh = NOTE_FONT.size * NOTE_FONT.lineHeight;
+      ctx.save();
+      ctx.font = NOTE_FONT.size + "px " + Chart.defaults.font.family;
+      items.forEach(function (n) {
+        var ys = chart.scales[n.axis] || chart.scales.y;
+        var px = noteXPixel(chart, n.x);
+        if (px === null || !ys || typeof n.y !== "number") return;
+        var py = ys.getPixelForValue(n.y);
+        if (px < area.left - 1 || px > area.right + 1 || py < area.top - 1 || py > area.bottom + 1) return;
+
+        var text = String(n.text || "").trim();
+        var box = null;
+        if (text) {
+          var lines = wrapText(function (s) { return ctx.measureText(s).width; }, text, NOTE_MAX_W);
+          var tw = 0;
+          lines.forEach(function (l) { tw = Math.max(tw, ctx.measureText(l).width); });
+          var bw = Math.ceil(tw) + NOTE_PAD.x * 2;
+          var bh = Math.ceil(lines.length * lh) + NOTE_PAD.y * 2;
+          // (px + dx, py + dy) を吹き出しの中心にし、キャンバスの内側に収める
+          var bx = Math.min(Math.max(px + (n.dx || 0) - bw / 2, 1), chart.width - bw - 1);
+          var by = Math.min(Math.max(py + (n.dy || 0) - bh / 2, 1), chart.height - bh - 1);
+          box = { x: bx, y: by, w: bw, h: bh };
+
+          // 引き出し線(吹き出しの中心へ向けて引き、吹き出しの白地で覆う)
+          ctx.strokeStyle = MUTED;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(bx + bw / 2, by + bh / 2);
+          ctx.stroke();
+
+          roundRectPath(ctx, bx, by, bw, bh, 4);
+          ctx.fillStyle = "#ffffff";
+          ctx.fill();
+          roundRectPath(ctx, bx, by, bw, bh, 4);
+          ctx.strokeStyle = AXIS;
+          ctx.stroke();
+
+          ctx.fillStyle = TEXT;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          lines.forEach(function (l, i) { ctx.fillText(l, bx + NOTE_PAD.x, by + NOTE_PAD.y + lh / 2 + i * lh); });
+        }
+
+        // 指している位置の印
+        ctx.beginPath();
+        ctx.arc(px, py, 4, 0, Math.PI * 2);
+        ctx.fillStyle = TEXT;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(px, py, 4, 0, Math.PI * 2);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        hits.push({ id: n.id, px: px, py: py, box: box });
+      });
+      ctx.restore();
+    },
+    defaults: { items: [] },
+  };
+
+  /** 画素位置にある吹き出し(または印)の id。なければ null。後に描いたものを優先する */
+  function noteAt(chart, px, py) {
+    var hits = (chart && chart.$vizNotes) || [];
+    for (var i = hits.length - 1; i >= 0; i--) {
+      var h = hits[i], b = h.box;
+      if (b && px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return h.id;
+      if (Math.abs(px - h.px) <= 6 && Math.abs(py - h.py) <= 6) return h.id;
+    }
+    return null;
+  }
+
+  /**
+   * 画素位置のデータ座標。近くにデータ点があればその点にそろえる(スパイクの頂点を指しやすくする)
+   * @returns {{x, y: number, axis: string}|null}
+   */
+  function valueAt(chart, px, py) {
+    var xs = chart.scales.x, area = chart.chartArea;
+    if (!xs || !chart.scales.y) return null;
+    // 端の点も指せるよう、スナップは描画領域の少し外側のクリックでも受け付ける
+    var m = NOTE_SNAP_PX;
+    if (px < area.left - m || px > area.right + m || py < area.top - m || py > area.bottom + m) return null;
+    var labels = chart.data.labels || [];
+    // 線の点・棒の上端(element の x, y)との距離で探す。棒の中心で探すと、高い棒の上端を指せないため
+    var best = null, bestD = NOTE_SNAP_PX;
+    chart.getSortedVisibleDatasetMetas().forEach(function (meta) {
+      meta.data.forEach(function (p, index) {
+        if (!p || p.skip || isNaN(p.x) || isNaN(p.y)) return;
+        var d = Math.hypot(p.x - px, p.y - py);
+        if (d <= bestD) { bestD = d; best = { meta: meta, index: index, element: p }; }
+      });
+    });
+    if (best) {
+      var axis = best.meta.yAxisID || "y";
+      var parsed = best.meta.controller.getParsed(best.index);
+      var sx = isCategoryScale(xs) ? labels[parsed.x] : parsed.x;
+      // 積み上げでは描かれた位置(山の上端)を指す
+      return { x: sx, y: chart.scales[axis].getValueForPixel(best.element.y), axis: axis };
+    }
+    if (px < area.left || px > area.right || py < area.top || py > area.bottom) return null;
+    var xv = xs.getValueForPixel(px);
+    if (isCategoryScale(xs)) {
+      var idx = Math.min(Math.max(Math.round(xv), 0), labels.length - 1);
+      xv = labels[idx];
+    }
+    return { x: xv, y: chart.scales.y.getValueForPixel(py), axis: "y" };
+  }
+
   var numFmt = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 3 });
   function fmtNum(v) {
     return v === null || v === undefined || isNaN(v) ? "—" : numFmt.format(v);
@@ -428,6 +583,9 @@
               },
             },
           },
+          vizNotes: { items: (o.annotations || []).map(function (n) {
+            return Object.assign({}, n, { axis: n.axis === "y2" && hasRight ? "y2" : "y" });
+          }) },
           decimation: {
             enabled: anyLine && !isCat && res.pointCount > 4000,
             algorithm: "min-max",
@@ -444,7 +602,7 @@
           },
         }),
       },
-      plugins: [bgPlugin, footerPlugin],
+      plugins: [bgPlugin, footerPlugin, notesPlugin],
     };
     if (hasRight) notes.push("右軸を使用しています。左右で目盛が異なるため、線の交差や高さの比較には意味がない点に注意してください。");
     return { config: config, notes: notes, axisTitles: auto };
@@ -541,6 +699,7 @@
 
   window.VizChart = {
     render: render, buildConfig: buildConfig, exportSVG: exportSVG, autoAxisTitles: autoAxisTitles,
+    noteAt: noteAt, valueAt: valueAt,
     wrapText: wrapText, PALETTE: PALETTE, color: color, fmtNum: fmtNum,
   };
 })();

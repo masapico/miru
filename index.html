@@ -472,6 +472,7 @@
         <div class="app-chart-toolbar">
           <p class="app-chart-meta" id="chart-meta" aria-live="polite"></p>
           <div class="app-inline-buttons">
+            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-note-mode" aria-pressed="false">コメントを追加</button>
             <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-reset-zoom">ズーム解除</button>
             <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-png">PNG 保存</button>
             <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-svg">SVG 保存</button>
@@ -482,8 +483,18 @@
           <canvas id="chart" role="img" aria-label="グラフ"></canvas>
           <div class="app-chart-empty" id="chart-empty" hidden></div>
         </div>
-        <p class="app-text-muted app-chart-help">操作: ドラッグで左右に移動 / Ctrl + ホイールで拡大・縮小 / Shift + ドラッグで範囲を拡大</p>
+        <p class="app-text-muted app-chart-help" id="chart-help">操作: ドラッグで左右に移動 / Ctrl + ホイールで拡大・縮小 / Shift + ドラッグで範囲を拡大 / 「コメントを追加」を押してからグラフをクリックするとコメントを置けます</p>
+        <p class="app-text-muted app-chart-help" id="note-mode-help" hidden>コメントの追加中: グラフをクリックすると、その位置(近くにデータ点があればその点)にコメントを置きます。吹き出しはドラッグで動かせます。終えるときは「コメントの追加を終える」か Esc キーを押してください。</p>
         <ul class="app-notes" id="chart-notes"></ul>
+
+        <div id="note-section" hidden>
+          <div class="app-note-head">
+            <h3 class="app-subheading">グラフ上のコメント</h3>
+            <button class="dads-button" data-type="text" data-size="xs" type="button" id="note-clear">すべて削除</button>
+          </div>
+          <p class="app-text-muted">コメントは PNG・SVG 保存にも入ります。X 軸の列を変えたり、ファイルを読み直したりすると消えます。</p>
+          <ol class="app-note-list" id="note-list"></ol>
+        </div>
 
         <h3 class="app-subheading">系列ごとの要約</h3>
         <div class="dads-table app-table-scroll" data-size="dense">

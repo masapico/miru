@@ -481,6 +481,39 @@ code {
 }
 .app-notes:empty { display: none; }
 
+.app-chart-canvas.app-note-mode canvas {
+  cursor: crosshair;
+}
+
+.app-note-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.app-note-list {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-note-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  align-items: start;
+}
+
+.app-note-pos {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: calc(14 / 16 * 1rem);
+  color: var(--app-text-muted);
+}
+
 .app-num {
   text-align: right;
   font-variant-numeric: tabular-nums;
