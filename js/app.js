@@ -1085,6 +1085,11 @@
       colors: Object.assign({}, state.colors),
       beginAtZero: $("begin-zero").checked,
       showPoints: $("show-points").checked,
+      analysis: {
+        quadrant: $("show-quadrant").checked,
+        correlation: $("show-corr").checked,
+        regression: $("show-trend").checked,
+      },
       legend: $("legend-pos").value,
       gapFactor: parseFloat($("gap-factor").value) || 0,
     };
@@ -1121,6 +1126,7 @@
     setNoteMode(false);
     renderNoteList();
     renderColorList([]);
+    renderAnalysis(null, null);
   }
 
   function setToolbarEnabled(on) {
@@ -1178,7 +1184,8 @@
     notes.forEach(function (n) { ul.appendChild(el("li", { text: n })); });
 
     renderSummary(res);
-    $("chart").setAttribute("aria-label", describe(res, cfg));
+    renderAnalysis(out.analysis, res);
+    $("chart").setAttribute("aria-label", describe(res, cfg, out.analysis));
     $("x-title").placeholder = out.axisTitles.x || "";
     $("y-title").placeholder = out.axisTitles.y || "";
     $("y2-title").placeholder = out.axisTitles.y2 || "";
@@ -1190,9 +1197,14 @@
     $("right-type-field").hidden = !cfg.chartTypeRight;
     $("axis-title-fields").hidden = pie;
     $("y2-title-field").hidden = pie || !cfg.usesRight;
+    // 使えないグラフでは押せなくする(チェックは残し、種類を戻せば効く)
+    var scatter = cfg.chartType === "scatter";
+    $("show-quadrant").disabled = !scatter;
+    $("show-corr").disabled = !scatter;
+    $("show-trend").disabled = pie;
   }
 
-  function describe(res, cfg) {
+  function describe(res, cfg, an) {
     function label(list, v) { return list.filter(function (t) { return t[0] === v; })[0][1]; }
     var title = cfg.labels.title.trim();
     var s = (title ? title + "。" : "") + label(CHART_TYPES, cfg.chartType) + "グラフ";
@@ -1201,7 +1213,76 @@
     s += res.series.map(function (x) {
       return x.label + "(最小 " + V.fmtNum(x.summary.min) + "、最大 " + V.fmtNum(x.summary.max) + "、平均 " + V.fmtNum(x.summary.avg) + ")";
     }).join("、");
+    if (an) {
+      var parts = [];
+      res.series.forEach(function (x, i) {
+        var r = an.series[i];
+        if (r.r !== null) parts.push(x.label + "の相関係数 " + r.r.toFixed(3));
+        if (r.fit) parts.push(x.label + "の回帰直線の傾き " + fmtSmall(r.fit.slope * an.slopeUnit.factor) + (an.slopeUnit.label ? "(" + an.slopeUnit.label + ")" : ""));
+      });
+      if (an.quadrant) parts.push("X の平均 " + V.fmtNum(an.quadrant.mx) + "、Y の平均 " + V.fmtNum(an.quadrant.my) + " で四象限に分割");
+      if (parts.length) s += "。" + parts.join("、");
+    }
     return s + "。数値は下の要約表にもあります。";
+  }
+
+  /** 傾きなど小さくなりうる値。3 桁に丸めると 0 になる値は指数で表す */
+  function fmtSmall(v) {
+    return v !== 0 && Math.abs(v) < 0.001 ? v.toExponential(2) : V.fmtNum(v);
+  }
+
+  /** 分析の結果の表(相関係数・回帰直線・四象限の点数)。分析が OFF なら隠す */
+  function renderAnalysis(an, res) {
+    var shown = !!(an && an.any);
+    $("analysis-section").hidden = !shown;
+    $("analysis-rows").textContent = "";
+    $("quadrant-rows").textContent = "";
+    if (!shown) return;
+    var hasR = an.series.some(function (r) { return r.r !== null; });
+    var hasFit = an.series.some(function (r) { return r.fit; });
+    $("analysis-table-wrap").hidden = !hasR && !hasFit;
+    $("analysis-col-r").hidden = !hasR;
+    ["analysis-col-slope", "analysis-col-intercept", "analysis-col-r2"].forEach(function (id) { $(id).hidden = !hasFit; });
+    $("analysis-col-slope").textContent = "傾き" + (an.slopeUnit.label ? "(" + an.slopeUnit.label + ")" : "");
+    // 時間軸の切片(1970 年の値)には意味がないので、最初の点の位置での値を出す
+    var isTime = res.xKind === "time";
+    $("analysis-col-intercept").textContent = isTime ? "始点での値" : "切片";
+    function num(v, digits) {
+      return v === null || v === undefined ? "—" : digits ? v.toFixed(digits) : fmtSmall(v);
+    }
+    res.series.forEach(function (s, i) {
+      var r = an.series[i], f = r.fit;
+      var sw = el("span", { className: "app-swatch", "aria-hidden": "true" });
+      sw.style.background = V.seriesColor(s);
+      var cells = [
+        el("th", { scope: "row" }, [sw, " " + s.label + (s.axis === "y2" ? "(右軸)" : "")]),
+        el("td", { className: "app-num", text: s.summary.count.toLocaleString("ja-JP") }),
+      ];
+      var rc = el("td", { className: "app-num", text: num(r.r, 3) });
+      rc.hidden = !hasR;
+      cells.push(rc);
+      [f ? f.slope * an.slopeUnit.factor : null, f ? (isTime ? f.slope * f.x0 + f.intercept : f.intercept) : null, f ? f.r2 : null].forEach(function (v, k) {
+        var td = el("td", { className: "app-num", text: num(v, k === 2 ? 3 : 0) });
+        td.hidden = !hasFit;
+        cells.push(td);
+      });
+      $("analysis-rows").appendChild(el("tr", null, cells));
+    });
+    var q = an.quadrant;
+    $("quadrant-wrap").hidden = !q;
+    if (q) {
+      $("quadrant-rows").appendChild(el("tr", null, [V.fmtNum(q.mx), V.fmtNum(q.my)].concat(q.counts.map(function (c) {
+        return c.toLocaleString("ja-JP") + " 点";
+      })).map(function (t) { return el("td", { className: "app-num", text: t }); })));
+      $("quadrant-online").hidden = !q.onLine;
+      $("quadrant-online").textContent = "平均線の上にある " + q.onLine.toLocaleString("ja-JP") + " 点は、どの象限にも数えていません。";
+    }
+    var help = [];
+    if (hasFit && res.labels) help.push("回帰直線は、X 軸の項目を左から 0, 1, 2 … と番号にして計算しています。");
+    if (hasFit && res.xKind === "time") help.push("傾きは X が 1 日進むごとの Y の増減です。");
+    if (hasR) help.push("相関係数 r は -1 から 1 の値で、1 に近いほど右上がり、-1 に近いほど右下がりの直線的な関係が強いことを示します。");
+    $("analysis-help").textContent = help.join("");
+    $("analysis-help").hidden = !help.length;
   }
 
   function renderSummary(res) {
@@ -1582,7 +1663,7 @@
     $("btn-csv").addEventListener("click", saveCSV);
     $("range-clear").addEventListener("click", function () { $("range-from").value = ""; $("range-to").value = ""; onSettingsChange(); });
     $("filter-add").addEventListener("click", function () { addFilter($("filter-add-col").value); });
-    ["range-from", "range-to", "begin-zero", "show-points", "gap-factor"].forEach(function (id) {
+    ["range-from", "range-to", "begin-zero", "show-points", "gap-factor", "show-quadrant", "show-corr", "show-trend"].forEach(function (id) {
       $(id).addEventListener("change", onSettingsChange);
     });
     LABEL_INPUTS.forEach(function (id) {

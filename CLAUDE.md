@@ -6,8 +6,8 @@ Miru は閉域網で使うデータ可視化ツール。CSV / TSV / JSON / JSONL
 ## 守ること
 
 - **外部と通信しない**: CDN・Web フォント・外部 API は使わない。ライブラリは `vendor/` に同梱し、`vendor/LICENSES.md` に版・取得元・改変点を書く。vendor のファイルはなるべく改変しない(必要な補いはアプリ側のコードで行う)。
-- **ビルドなし・ES Modules なし**: 各ファイルは IIFE で、`window.VizDate` / `VizParser` / `VizSchema` / `VizTransform` / `VizChart` に公開する。`index.html` の `<script>` の並び順が依存関係の順。
-- **DOM に依存させない**: `js/datetime.js`・`parser.js`・`schema.js`・`transform.js` は Node でテストするため、DOM を使わない(`module.exports` にも公開している)。
+- **ビルドなし・ES Modules なし**: 各ファイルは IIFE で、`window.VizDate` / `VizParser` / `VizSchema` / `VizTransform` / `VizAnalysis` / `VizChart` に公開する。`index.html` の `<script>` の並び順が依存関係の順。
+- **DOM に依存させない**: `js/datetime.js`・`parser.js`・`schema.js`・`transform.js`・`analysis.js` は Node でテストするため、DOM を使わない(`module.exports` にも公開している)。
 - **画面は デジタル庁デザインシステム(DADS)の HTML スニペットを使う**(`vendor/dads/`)。色は DADS のトークンや、`chart-view.js` の PALETTE を使う。
 - **文言は日本語**。括弧は半角 `( )` に揃えている。
 
@@ -18,6 +18,7 @@ parser.js     文字コード判定・各形式の解析 → {columns, rows}
 schema.js     列の型の推定(日時/数値/カテゴリ/文字列)・値の配列化
 datetime.js   日時・和暦・年度の解析と表示、期間の切り捨て
 transform.js  絞り込み・集計・系列分割 → 描画用の結果(series, xKind など)
+analysis.js   四象限(平均)・相関係数・回帰直線の計算(transform の結果を入力にする)
 chart-view.js Chart.js の設定の組み立て(buildConfig)、画面描画、SVG 出力
 date-adapter.js  Chart.js の時間軸アダプタ(表示タイムゾーンを固定)
 app.js        画面の状態・イベント。readConfig() で画面の設定を集めて transform → chart-view に渡す
@@ -37,6 +38,7 @@ node --test tests/*.test.js
 - **左右の軸の種類**: 右軸の種類は `cfg.chartTypeRight`。混合グラフ(データセットごとの `type`)で描いている。棒の軸は常に 0 から始める。
 - **タイトル・注記・出典**: グラフの中に描くので PNG / SVG にも入る。注記・出典はプラグイン `vizFooter`(レイアウトボックス)で描いている。
 - **グラフ上のコメント**: `state.annotations`(`{id, x, y, axis, text, dx, dy}`)を `cfg.annotations` で渡し、プラグイン `vizNotes` が描く。x・y はデータの値(カテゴリ軸の x はラベル文字列)、`dx`・`dy` は吹き出しまでのピクセル。文字の入力やドラッグでは集計をやり直さず、`refreshNotes()` でプラグインの設定と `state.lastCfg`(SVG 保存用)だけを差し替える。
+- **分析(四象限・相関係数・回帰直線)**: `cfg.analysis`(`{quadrant, correlation, regression}`)を `buildConfig` が `VizAnalysis.analyze` に渡し、プラグイン `vizAnalysis` が描く。データセットは足さない(凡例・ツールチップ・表示項目の色・コメントのスナップ・CSV 出力に影響させないため)。計算は描画中のデータ(`res.series[].data`)で、カテゴリ・期間軸の X は項目の番号。四象限・相関係数は散布図だけ、回帰直線は文字列カテゴリの X と積み上げ棒では描かない。破線は `shimSvgContext` が SVG の `stroke-dasharray` にしている。
 - **絞り込みの条件**: `state.filters`(`{id, col, kind: "values"|"range", values, min, max}`、すべて AND)を `cfg.filters` で渡し、`VizTransform.compileFilters` が判定する。values が null なら「すべて」(絞り込まない)。列名の変更では `col` を付け替え、列の型の変更などで列がなくなった・型が合わなくなった条件は `pruneFilters()` で消す。ファイルを読み直すと消える。X 軸の期間(`cfg.from` / `cfg.to`)は別の欄。
 - **表示項目の色**: 自動の色は `colorIndex`(PALETTE の番号)。利用者の指定は `state.colors`(`{colorKey: "#rrggbb"}`)を `cfg.colors` で渡し、`transform.js` が系列に `colorKey` / `color` を付ける。キーは `VizTransform.colorKey`(Y 列 `y`・分割値 `g`・分割 × 複数 Y `s`・円グラフ `p`)。描く色は `seriesColor(s)`(指定 → 自動の順)で、`buildConfig` は描いた項目の一覧 `items` を返し、画面の「表示項目の色」はそれから作る。列名の変更ではキーの列名も付け替える。色を選ぶポップオーバーは body に置いた絶対配置なので、スクロール(設定欄の中も含む)で閉じる(閉じないと位置がずれ、ラベルの入力欄を押したつもりで「自動に戻す」を押してしまう)。
 - **CSV / TSV の行番号**: 列名の行・データの開始行(`headerRow` / `dataRow`)は、空行も数えた 1 始まりのレコード番号。空行は開始行で切り出した後に除く。列名の変更(`renameColumn`)は再解析せず、`state.cols` / `state.mat` などのキーをその場で付け替える。

@@ -238,6 +238,118 @@
     defaults: { items: [] },
   };
 
+  /* ---------- 分析(四象限の平均線・回帰直線・相関係数) ---------- */
+
+  var ANALYSIS_FONT = { size: 12, lineHeight: 1.45 };
+
+  /** 背景を白く塗った小さな文字(線の上に置くラベル) */
+  function labelText(ctx, text, x, y, align, baseline) {
+    var w = ctx.measureText(text).width;
+    var h = ANALYSIS_FONT.size + 4;
+    var left = align === "right" ? x - w - 3 : x - 3;
+    var top = baseline === "bottom" ? y - h : y;
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillRect(left, top, w + 6, h);
+    ctx.fillStyle = MUTED;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, left + 3, top + h / 2);
+  }
+
+  var analysisPlugin = {
+    id: "vizAnalysis",
+    afterDatasetsDraw: function (chart, args, opts) {
+      if (!opts) return;
+      var ctx = chart.ctx, area = chart.chartArea, xs = chart.scales.x;
+      if (!xs || !area) return;
+      ctx.save();
+      ctx.font = ANALYSIS_FONT.size + "px " + Chart.defaults.font.family;
+
+      // 線は描画領域の中だけに描く
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(area.left, area.top, area.right - area.left, area.bottom - area.top);
+      ctx.clip();
+      (opts.trends || []).forEach(function (t) {
+        var ys = chart.scales[t.axis];
+        if (!ys || !chart.isDatasetVisible(t.index)) return;
+        var f = t.fit;
+        // カテゴリ軸の並んだ棒は、項目の中心ではなくその系列の棒の位置を通す
+        var els = isCategoryScale(xs) ? chart.getDatasetMeta(t.index).data : null;
+        function px(v) { return els && els[v] && isFinite(els[v].x) ? els[v].x : xs.getPixelForValue(v); }
+        ctx.beginPath();
+        ctx.moveTo(px(f.x0), ys.getPixelForValue(f.slope * f.x0 + f.intercept));
+        ctx.lineTo(px(f.x1), ys.getPixelForValue(f.slope * f.x1 + f.intercept));
+        ctx.setLineDash([8, 4]);
+        ctx.strokeStyle = t.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+      var q = opts.quadrant;
+      var qx = null, qy = null;
+      if (q && chart.scales.y) {
+        qx = xs.getPixelForValue(q.mx);
+        qy = chart.scales.y.getPixelForValue(q.my);
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = TEXT;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(qx, area.top);
+        ctx.lineTo(qx, area.bottom);
+        ctx.moveTo(area.left, qy);
+        ctx.lineTo(area.right, qy);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.setLineDash([]);
+
+      // 平均線のラベル(X は線の下端、Y は線の右端)
+      if (q) {
+        if (qx >= area.left && qx <= area.right) labelText(ctx, "X 平均 " + q.xLabel, qx + 4, area.bottom - 2, "left", "bottom");
+        if (qy >= area.top && qy <= area.bottom) labelText(ctx, "Y 平均 " + q.yLabel, area.right - 4, qy - 2, "right", "bottom");
+      }
+
+      // 相関係数(描画領域の左上の箱)
+      var rows = (opts.corr || []).filter(function (c) { return chart.isDatasetVisible(c.index); });
+      if (rows.length) {
+        var lh = ANALYSIS_FONT.size * ANALYSIS_FONT.lineHeight;
+        var swatch = rows.length > 1 ? 18 : 0;
+        var texts = rows.map(function (c) {
+          var r = c.r === null ? "—" : c.r.toFixed(3);
+          return (rows.length > 1 ? c.label + "  " : "") + "r = " + r;
+        });
+        var tw = 0;
+        texts.forEach(function (s) { tw = Math.max(tw, ctx.measureText(s).width); });
+        var bw = Math.ceil(tw) + swatch + NOTE_PAD.x * 2;
+        var bh = Math.ceil(rows.length * lh) + NOTE_PAD.y * 2;
+        var bx = area.left + 8, by = area.top + 8;
+        roundRectPath(ctx, bx, by, bw, bh, 4);
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.fill();
+        roundRectPath(ctx, bx, by, bw, bh, 4);
+        ctx.strokeStyle = AXIS;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        rows.forEach(function (c, i) {
+          var cy = by + NOTE_PAD.y + lh / 2 + i * lh;
+          if (swatch) {
+            ctx.beginPath();
+            ctx.moveTo(bx + NOTE_PAD.x, cy);
+            ctx.lineTo(bx + NOTE_PAD.x + swatch - 6, cy);
+            ctx.strokeStyle = c.color;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+          ctx.fillStyle = TEXT;
+          ctx.fillText(texts[i], bx + NOTE_PAD.x + swatch, cy);
+        });
+      }
+      ctx.restore();
+    },
+  };
+
   /** 画素位置にある吹き出し(または印)の id。なければ null。後に描いたものを優先する */
   function noteAt(chart, px, py) {
     var hits = (chart && chart.$vizNotes) || [];
@@ -400,8 +512,10 @@
   /**
    * Chart.js の設定を組み立てる(画面描画と SVG 出力で共用)
    * @param {object} res  VizTransform.build の結果
-   * @param {object} o    {chartType, chartTypeRight, labels, beginAtZero, showPoints, legend, gapFactor, display}
-   * @returns {{config: object, notes: string[], axisTitles: {x, y, y2}, items: {key, label, color, auto}[]}}
+   * @param {object} o    {chartType, chartTypeRight, labels, beginAtZero, showPoints, legend, gapFactor, display,
+   *                       analysis: {quadrant, correlation, regression}}
+   * @returns {{config: object, notes: string[], axisTitles: {x, y, y2}, items: {key, label, color, auto}[],
+   *            analysis: object|null}}  analysis は VizAnalysis.analyze の結果(分析が OFF なら null)
    *   items は描いた項目(円グラフはスライス、ほかは系列)と色。画面で色を変える一覧に使う
    */
   function buildConfig(res, o) {
@@ -568,6 +682,9 @@
     var scales = { x: x, y: yAxis("y") };
     if (hasRight) scales.y2 = yAxis("y2");
 
+    var an = analysisOptions(res, o, isTime ? dateOpt : null);
+    if (an) notes = notes.concat(an.result.notes);
+
     var interaction = res.sharedX
       ? { mode: "index", intersect: false }
       : { mode: "nearest", axis: "x", intersect: false };
@@ -599,6 +716,7 @@
               },
             },
           },
+          vizAnalysis: an ? an.plugin : false,
           vizNotes: { items: (o.annotations || []).map(function (n) {
             return Object.assign({}, n, { axis: n.axis === "y2" && hasRight ? "y2" : "y" });
           }) },
@@ -618,13 +736,48 @@
           },
         }),
       },
-      plugins: [bgPlugin, footerPlugin, notesPlugin],
+      // コメントを分析の線より上に描くため、vizNotes を後に置く
+      plugins: an ? [bgPlugin, footerPlugin, analysisPlugin, notesPlugin] : [bgPlugin, footerPlugin, notesPlugin],
     };
     if (hasRight) notes.push("右軸を使用しています。左右で目盛が異なるため、線の交差や高さの比較には意味がない点に注意してください。");
     var items = res.series.map(function (s) {
       return { key: s.colorKey, label: s.label, color: seriesColor(s), auto: color(s.colorIndex) };
     });
-    return { config: config, notes: notes, axisTitles: auto, items: items };
+    return { config: config, notes: notes, axisTitles: auto, items: items, analysis: an ? an.result : null };
+  }
+
+  /**
+   * 分析(o.analysis = {quadrant, correlation, regression})の計算結果と、プラグイン vizAnalysis の設定。
+   * どれも OFF、または描くものがなければ null
+   */
+  function analysisOptions(res, o, dateOpt) {
+    var a = o.analysis;
+    if (!a || !(a.quadrant || a.correlation || a.regression) || !window.VizAnalysis) return null;
+    var result = window.VizAnalysis.analyze(res, {
+      quadrant: a.quadrant, correlation: a.correlation, regression: a.regression,
+      chartType: o.chartType, chartTypeRight: o.chartTypeRight,
+    });
+    if (!result.any) return result.notes.length ? { result: result, plugin: false } : null;
+    function fmtX(v) {
+      if (!dateOpt) return fmtNum(v);
+      var coarse = ["day", "week", "month", "quarter", "fquarter", "fiscal", "year"].indexOf(res.xGran) >= 0;
+      return D.format(Math.round(v), coarse ? "day" : "minute", dateOpt);
+    }
+    var trends = [], corr = [];
+    res.series.forEach(function (s, i) {
+      var r = result.series[i];
+      if (r.fit) trends.push({ index: i, axis: s.axis, fit: r.fit, color: seriesColor(s) });
+      if (a.correlation && o.chartType === "scatter") corr.push({ index: i, label: s.label, r: r.r, color: seriesColor(s) });
+    });
+    var q = result.quadrant;
+    return {
+      result: result,
+      plugin: {
+        quadrant: q ? { mx: q.mx, my: q.my, xLabel: fmtX(q.mx), yLabel: fmtNum(q.my) } : null,
+        trends: trends,
+        corr: corr,
+      },
+    };
   }
 
   /**
@@ -633,7 +786,7 @@
    */
   function render(canvas, res, o) {
     var b = buildConfig(res, o);
-    return { chart: new Chart(canvas, b.config), notes: b.notes, axisTitles: b.axisTitles, items: b.items };
+    return { chart: new Chart(canvas, b.config), notes: b.notes, axisTitles: b.axisTitles, items: b.items, analysis: b.analysis || null };
   }
 
   /* ---------- SVG 出力 ---------- */
@@ -647,9 +800,14 @@
 
   /** canvas2svg が持たない Canvas API を補う(Chart.js 4 が呼ぶもの) */
   function shimSvgContext(c) {
+    // 破線は canvas2svg が扱わないので、stroke の後に stroke-dasharray を付ける。save / restore にも従わせる
     var dash = [];
-    c.setLineDash = function (d) { dash = d || []; };
+    var dashStack = [];
+    c.setLineDash = function (d) { dash = (d || []).slice(); };
     c.getLineDash = function () { return dash; };
+    var save = c.save, restore = c.restore;
+    c.save = function () { dashStack.push(dash); return save.call(this); };
+    c.restore = function () { if (dashStack.length) dash = dashStack.pop(); return restore.call(this); };
     c.resetTransform = function () {};
     c.ellipse = function (x, y, rx, ry, rot, a0, a1, ccw) { this.arc(x, y, Math.max(rx, ry), a0, a1, ccw); };
 
@@ -670,7 +828,10 @@
           self.beginPath();
           path.cmds.forEach(function (cmd) { self[cmd[0]].apply(self, cmd[1]); });
         }
-        return orig.call(this);
+        var ret = orig.call(this);
+        var el = this.__currentElement;
+        if (m === "stroke" && dash.length && el && el.setAttribute) el.setAttribute("stroke-dasharray", dash.join(" "));
+        return ret;
       };
     });
   }

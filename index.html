@@ -461,6 +461,49 @@
             </div>
           </div>
         </details>
+
+        <details class="dads-accordion app-accordion-compact">
+          <summary class="dads-accordion__summary">
+            <span class="dads-accordion__icon">
+              <svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/>
+              </svg>
+            </span>
+            <h3>分析</h3>
+          </summary>
+          <div class="dads-accordion__content app-stack">
+            <p class="app-text-muted">表示中の(絞り込み・集計後の)データで計算し、グラフの中に描きます(PNG・SVG 保存にも入ります)。</p>
+            <div class="app-stack app-stack--tight">
+              <div>
+                <label class="dads-checkbox" data-size="sm">
+                  <span class="dads-checkbox__checkbox">
+                    <input class="dads-checkbox__input" type="checkbox" id="show-quadrant" aria-describedby="quadrant-help">
+                  </span>
+                  <span class="dads-checkbox__label">四象限マトリクス(平均線)を表示する</span>
+                </label>
+                <p id="quadrant-help" class="app-text-muted app-check-help">散布図のみ。全点の X の平均・Y の平均で線を引きます</p>
+              </div>
+              <div>
+                <label class="dads-checkbox" data-size="sm">
+                  <span class="dads-checkbox__checkbox">
+                    <input class="dads-checkbox__input" type="checkbox" id="show-corr" aria-describedby="corr-help">
+                  </span>
+                  <span class="dads-checkbox__label">相関係数を表示する</span>
+                </label>
+                <p id="corr-help" class="app-text-muted app-check-help">散布図のみ。系列ごとの X と Y の相関係数(ピアソンの r)</p>
+              </div>
+              <div>
+                <label class="dads-checkbox" data-size="sm">
+                  <span class="dads-checkbox__checkbox">
+                    <input class="dads-checkbox__input" type="checkbox" id="show-trend" aria-describedby="trend-help">
+                  </span>
+                  <span class="dads-checkbox__label">回帰直線を表示する</span>
+                </label>
+                <p id="trend-help" class="app-text-muted app-check-help">折れ線・面・棒・散布図。系列ごとの直線(最小二乗法)を破線で描きます</p>
+              </div>
+            </div>
+          </div>
+        </details>
       </form>
 
       <div class="app-chart-area">
@@ -513,6 +556,45 @@
             <tbody id="summary-rows"></tbody>
           </table>
         </div>
+
+        <div id="analysis-section" hidden>
+          <h3 class="app-subheading">分析の結果</h3>
+          <div class="dads-table app-table-scroll" data-size="dense" id="analysis-table-wrap">
+            <table class="dads-table__table" data-cell-border="bottom">
+              <thead>
+                <tr>
+                  <th class="dads-table__col-header" scope="col">系列</th>
+                  <th class="dads-table__col-header app-num" scope="col">点数</th>
+                  <th class="dads-table__col-header app-num" scope="col" id="analysis-col-r">相関係数 r</th>
+                  <th class="dads-table__col-header app-num" scope="col" id="analysis-col-slope">傾き</th>
+                  <th class="dads-table__col-header app-num" scope="col" id="analysis-col-intercept">切片</th>
+                  <th class="dads-table__col-header app-num" scope="col" id="analysis-col-r2">決定係数 R²</th>
+                </tr>
+              </thead>
+              <tbody id="analysis-rows"></tbody>
+            </table>
+          </div>
+          <div id="quadrant-wrap" hidden>
+            <h4 class="app-subheading app-subheading--minor">四象限マトリクス</h4>
+            <div class="dads-table app-table-scroll" data-size="dense">
+              <table class="dads-table__table" data-cell-border="bottom">
+                <thead>
+                  <tr>
+                    <th class="dads-table__col-header app-num" scope="col">X の平均</th>
+                    <th class="dads-table__col-header app-num" scope="col">Y の平均</th>
+                    <th class="dads-table__col-header app-num" scope="col">右上</th>
+                    <th class="dads-table__col-header app-num" scope="col">左上</th>
+                    <th class="dads-table__col-header app-num" scope="col">左下</th>
+                    <th class="dads-table__col-header app-num" scope="col">右下</th>
+                  </tr>
+                </thead>
+                <tbody id="quadrant-rows"></tbody>
+              </table>
+            </div>
+            <p class="app-text-muted" id="quadrant-online" hidden></p>
+          </div>
+          <p class="app-text-muted" id="analysis-help"></p>
+        </div>
       </div>
     </div>
   </section>
@@ -535,6 +617,7 @@
 <script src="js/parser.js"></script>
 <script src="js/schema.js"></script>
 <script src="js/transform.js"></script>
+<script src="js/analysis.js"></script>
 <script src="js/chart-view.js"></script>
 <script src="js/app.js"></script>
 </body>

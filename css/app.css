@@ -685,7 +685,19 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
-#summary-rows th {
+#summary-rows th,
+#analysis-rows th {
   text-align: left;
   font-weight: normal;
+}
+
+/* 分析 */
+.app-check-help {
+  margin: 0 0 4px 28px;
+  font-size: calc(13 / 16 * 1rem);
+}
+
+.app-subheading--minor {
+  margin-top: 16px;
+  font-size: calc(15 / 16 * 1rem);
 }
