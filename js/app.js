@@ -803,6 +803,7 @@
       box.appendChild(el("div", { className: "app-y-row" }, [sw, main, right]));
     });
     enforceYLimit();
+    closeColorPickerIfDetached();
     box.onchange = function (e) {
       var t = e.target;
       if (t.dataset.y) {
@@ -1082,6 +1083,7 @@
         state.colors[it.key] ? el("span", { className: "app-text-muted app-color-state", text: "(指定)" }) : null,
       ]));
     });
+    closeColorPickerIfDetached();
   }
 
   /** 押すと色を選ぶポップオーバーを開く色見本 */
@@ -1116,11 +1118,27 @@
     p.anchor.setAttribute("aria-expanded", "false");
     document.removeEventListener("pointerdown", onColorPopOutside, true);
     document.removeEventListener("keydown", onColorPopKey, true);
+    document.removeEventListener("scroll", onColorPopScroll, true);
+    window.removeEventListener("resize", onColorPopScroll);
     if (focusBack && document.body.contains(p.anchor)) p.anchor.focus();
   }
 
   function onColorPopOutside(e) {
     if (colorPop && !colorPop.node.contains(e.target) && e.target !== colorPop.anchor) closeColorPicker();
+  }
+
+  /**
+   * スクロール(設定欄の中のスクロールも含む)・ウィンドウの大きさの変更で閉じる。
+   * ポップオーバーは body に置いた絶対配置なので、設定欄だけがスクロールすると位置がずれ、
+   * 下に来たラベルの入力欄などをクリックしたつもりで「自動に戻す」や別の色を押してしまうため
+   */
+  function onColorPopScroll(e) {
+    if (colorPop && !(e && e.target && e.target.nodeType === 1 && colorPop.node.contains(e.target))) closeColorPicker();
+  }
+
+  /** 再描画で開いたときの色見本がなくなったら閉じる */
+  function closeColorPickerIfDetached() {
+    if (colorPop && !document.body.contains(colorPop.anchor)) closeColorPicker();
   }
 
   function onColorPopKey(e) {
@@ -1175,13 +1193,18 @@
     var w = node.offsetWidth;
     var left = Math.min(Math.max(8, r.left + window.scrollX), window.scrollX + document.documentElement.clientWidth - w - 8);
     node.style.left = left + "px";
-    node.style.top = (r.bottom + window.scrollY + 6) + "px";
+    // スクロールすると閉じるので、下に収まらなければ色見本の上に開く
+    var h = node.offsetHeight;
+    var below = r.bottom + 6 + h <= document.documentElement.clientHeight || r.top - 6 - h < 0;
+    node.style.top = (below ? r.bottom + 6 : r.top - 6 - h) + window.scrollY + "px";
     anchor.setAttribute("aria-expanded", "true");
     colorPop = { node: node, anchor: anchor };
     document.addEventListener("pointerdown", onColorPopOutside, true);
     document.addEventListener("keydown", onColorPopKey, true);
+    document.addEventListener("scroll", onColorPopScroll, true);
+    window.addEventListener("resize", onColorPopScroll);
     var first = grid.querySelector('[aria-pressed="true"]') || grid.firstChild;
-    first.focus();
+    first.focus({ preventScroll: true }); // フォーカスでスクロールすると、すぐに閉じてしまう
   }
 
   /** 列名を変えたとき、色のキーに含まれる列名を付け替える */
