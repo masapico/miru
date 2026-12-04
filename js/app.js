@@ -33,6 +33,9 @@
     noteSeq: 0,
     noteMode: false,
     colors: {},          // 利用者が指定した色 {colorKey: "#rrggbb"}(VizTransform.colorKey)。ファイルを読み直すと消える
+    // 絞り込みの条件(すべて AND){id, col, kind: "values"|"range", values: string[]|null(すべて), min, max, query(値を探す)}
+    filters: [],
+    filterSeq: 0,
   };
 
   /* ---------- DOM ヘルパー ---------- */
@@ -224,6 +227,7 @@
     clearBanners();
     clearNotes();
     state.colors = {};
+    state.filters = [];
     closeColorPicker();
     $("load-result").hidden = true;
     $("viz-section").hidden = true;
@@ -551,8 +555,9 @@
       if (set.delete(old)) set.add(name);
     });
     renameColorKeys(old, name);
+    state.filters.forEach(function (f) { if (f.col === old) f.col = name; });
     // 選択中の列は、選択肢の値を新しい列名に書き換えて選択を保つ
-    ["x-col", "split-col", "filter-col"].forEach(function (id) {
+    ["x-col", "split-col", "filter-add-col"].forEach(function (id) {
       var sel = $(id);
       if (sel && sel.value === old) sel.options[sel.selectedIndex].value = name;
     });
@@ -684,6 +689,7 @@
     if (isNewFile) {
       clearNotes();
       state.colors = {};
+      state.filters = [];
       LABEL_INPUTS.forEach(function (id) { $(id).value = ""; });
       document.querySelector('input[name="chartType"][value="line"]').checked = true;
     }
@@ -757,12 +763,9 @@
     if (!keepOptions) { $("range-from").value = ""; $("range-to").value = ""; }
     syncRangeInputs();
 
-    // カテゴリフィルタ
-    var filterCands = colsOfType(["category"]);
-    var prevF = $("filter-col") ? $("filter-col").value : "";
-    mountSelect("filter-col", [["", "絞り込まない"]].concat(filterCands.map(function (c) { return [c.name, c.name]; })), keepOptions ? prevF : prevF && state.cols[prevF] ? prevF : "")
-      .addEventListener("change", function () { renderFilterValues(); onSettingsChange(); });
-    renderFilterValues(keepOptions);
+    // 条件での絞り込み(列がなくなった・型が合わなくなった条件は消す)
+    pruneFilters();
+    renderFilterList();
 
     if (!initial) onSettingsChange();
   }
@@ -835,42 +838,191 @@
     return 0;
   }
 
-  function renderFilterValues(keep) {
-    var col = $("filter-col").value;
-    var field = $("filter-values-field");
-    var box = $("filter-values");
-    var prev = keep ? currentFilterValues() : null;
-    box.textContent = "";
-    if (!col) { field.hidden = true; updateFilterBadge(); return; }
-    field.hidden = false;
+  /* ---------- 条件での絞り込み ---------- */
+
+  var FILTER_SHOW_MAX = 300; // カテゴリの値の一覧に出す上限
+  var FILTER_KIND = { category: "values", number: "range" };
+
+  /** 条件にできる列(カテゴリ・数値) */
+  function filterCandidates() {
+    return colsOfType(["category", "number"]);
+  }
+
+  /** カテゴリ列の値の一覧(出現頻度順、空の値は最後に「(空)」) */
+  function filterCategories(col) {
     var m = state.mat[col];
-    var cats = (m.categories || []).slice(0, 300);
-    if (m.missing) cats = cats.concat([{ value: "(空)", count: m.missing }]);
-    cats.forEach(function (c, i) {
-      box.appendChild(makeCheckbox(c.value + "(" + c.count.toLocaleString("ja-JP") + ")", {
-        checked: prev ? prev.indexOf(c.value) >= 0 : true, "data-fv": c.value, id: "fv-" + i,
-      }));
+    var cats = (m.categories || []).slice();
+    if (m.missing) cats.push({ value: T.EMPTY_LABEL, count: m.missing });
+    return cats;
+  }
+
+  /** 列がなくなった・型が合わなくなった条件を消す */
+  function pruneFilters() {
+    state.filters = state.filters.filter(function (f) {
+      var c = state.cols[f.col];
+      return c && FILTER_KIND[c.type] === f.kind;
     });
-    if ((m.categories || []).length > 300) box.appendChild(el("p", { className: "app-text-muted", text: "値が多いため上位 300 件のみ表示しています。" }));
-    box.onchange = onSettingsChange;
+  }
+
+  function isFilterActive(f) {
+    if (f.kind === "values") return f.values !== null;
+    return f.min !== null || f.max !== null;
+  }
+
+  function addFilter(col) {
+    var c = state.cols[col];
+    if (!c || !FILTER_KIND[c.type]) return;
+    var f = { id: ++state.filterSeq, col: col, kind: FILTER_KIND[c.type], values: null, min: null, max: null, query: "" };
+    state.filters.push(f);
+    renderFilterList();
+    var first = document.querySelector('[data-filter-id="' + f.id + '"] input');
+    if (first) first.focus();
+  }
+
+  function removeFilter(id) {
+    var wasActive = state.filters.some(function (f) { return f.id === id && isFilterActive(f); });
+    state.filters = state.filters.filter(function (f) { return f.id !== id; });
+    renderFilterList();
+    $("filter-add-col").focus();
+    if (wasActive) onSettingsChange();
+  }
+
+  /** 条件の一覧と「条件を追加」のセレクトを作り直す */
+  function renderFilterList() {
+    var list = $("filter-list");
+    list.textContent = "";
+    state.filters.forEach(function (f) { list.appendChild(makeFilterItem(f)); });
+    list.hidden = !state.filters.length;
+
+    var used = new Set(state.filters.map(function (f) { return f.col; }));
+    var cands = filterCandidates().filter(function (c) { return !used.has(c.name); });
+    var opts = cands.map(function (c) { return [c.name, c.name + "(" + S.TYPE_LABEL[c.type] + ")"]; });
+    var prev = $("filter-add-col") ? $("filter-add-col").value : "";
+    mountSelect("filter-add-col", opts.length ? opts : [["", "条件にできる列がありません"]], prev, { "aria-describedby": "filter-add-help" });
+    $("filter-add-col").disabled = !opts.length;
+    $("filter-add").disabled = !opts.length;
     updateFilterBadge();
   }
 
-  function currentFilterValues() {
-    var boxes = $("filter-values").querySelectorAll("input[data-fv]");
-    var out = [];
-    boxes.forEach(function (b) { if (b.checked) out.push(b.dataset.fv); });
-    return out;
+  function makeFilterItem(f) {
+    var c = state.cols[f.col];
+    var head = el("div", { className: "app-filter-item__head" }, [
+      el("h4", { className: "app-filter-item__title" }, [f.col, el("span", { className: "app-text-muted", text: "(" + S.TYPE_LABEL[c.type] + ")" })]),
+      el("button", {
+        className: "dads-button", "data-type": "text", "data-size": "xs", type: "button", text: "削除",
+        "aria-label": "「" + f.col + "」の条件を削除", onclick: function () { removeFilter(f.id); },
+      }),
+    ]);
+    var body = f.kind === "values" ? makeValuesFilter(f) : makeRangeFilter(f);
+    return el("li", { className: "app-filter-item", dataset: { filterId: String(f.id) } }, [head, body]);
+  }
+
+  /** カテゴリ: 表示する値を選ぶ */
+  function makeValuesFilter(f) {
+    var base = "filter-" + f.id;
+    var cats = filterCategories(f.col);
+    var box = el("div", { className: "app-check-scroll", role: "group", "aria-label": "「" + f.col + "」で表示する値" });
+    var more = el("p", { className: "app-text-muted app-filter-more", hidden: true });
+
+    function checkedSet() { return new Set(f.values === null ? cats.map(function (x) { return x.value; }) : f.values); }
+    function matches() {
+      var q = f.query.trim().toLowerCase();
+      return q ? cats.filter(function (x) { return x.value.toLowerCase().indexOf(q) >= 0; }) : cats;
+    }
+    function renderBoxes() {
+      var on = checkedSet();
+      var hit = matches();
+      box.textContent = "";
+      hit.slice(0, FILTER_SHOW_MAX).forEach(function (x, i) {
+        box.appendChild(makeCheckbox(x.value + "(" + x.count.toLocaleString("ja-JP") + ")", {
+          checked: on.has(x.value), "data-fv": x.value, id: base + "-v" + i,
+        }));
+      });
+      if (!hit.length) box.appendChild(el("p", { className: "app-text-muted", text: "当てはまる値はありません。" }));
+      more.hidden = hit.length <= FILTER_SHOW_MAX;
+      more.textContent = "当てはまる値が " + hit.length.toLocaleString("ja-JP") + " 件あるため、上位 " + FILTER_SHOW_MAX + " 件のみ表示しています。「値を探す」で絞ってください。";
+    }
+    /** 選んだ値を f.values に書き戻す。すべて選んでいれば null(絞り込まない) */
+    function setValues(on) {
+      f.values = on.size === cats.length ? null : cats.map(function (x) { return x.value; }).filter(function (v) { return on.has(v); });
+      onSettingsChange();
+    }
+    /** 「値を探す」で当てはまる値(表示しきれない分も含む)をまとめて選ぶ・外す */
+    function setAll(checked) {
+      var on = checkedSet();
+      matches().forEach(function (x) { if (checked) on.add(x.value); else on.delete(x.value); });
+      setValues(on);
+      renderBoxes();
+    }
+    box.addEventListener("change", function (e) {
+      var t = e.target;
+      if (!t.dataset || t.dataset.fv === undefined) return;
+      var on = checkedSet();
+      if (t.checked) on.add(t.dataset.fv); else on.delete(t.dataset.fv);
+      setValues(on);
+    });
+
+    var search = el("input", {
+      id: base + "-q", className: "dads-input-text__input app-input-full", type: "search", "data-size": "sm",
+      value: f.query, placeholder: "値を探す", "aria-label": "「" + f.col + "」の値を探す",
+    });
+    search.addEventListener("input", function () { f.query = search.value; renderBoxes(); });
+    renderBoxes();
+    return el("div", { className: "app-stack app-stack--tight" }, [
+      el("span", { className: "dads-input-text" }, [search]),
+      el("div", { className: "app-inline-buttons" }, [
+        el("button", { className: "dads-button", "data-type": "text", "data-size": "xs", type: "button", text: "すべて選択", onclick: function () { setAll(true); } }),
+        el("button", { className: "dads-button", "data-type": "text", "data-size": "xs", type: "button", text: "すべて解除", onclick: function () { setAll(false); } }),
+      ]),
+      box,
+      more,
+    ]);
+  }
+
+  /** 数値: 最小(以上)・最大(以下) */
+  function makeRangeFilter(f) {
+    var st = state.mat[f.col].stats;
+    function field(key, label, ph) {
+      var id = "filter-" + f.id + "-" + key;
+      var errId = id + "-err";
+      var input = el("input", {
+        id: id, className: "dads-input-text__input app-input-full", type: "text", inputmode: "decimal", "data-size": "sm",
+        value: f[key] === null ? "" : String(f[key]), placeholder: ph === null ? "" : String(ph), autocomplete: "off",
+      });
+      var err = el("span", { id: errId, className: "dads-input-text__error-text", hidden: true, text: "＊数値を入力してください。" });
+      input.addEventListener("input", function () {
+        var s = input.value.trim();
+        var v = s === "" ? null : S.toNumber(s);
+        var bad = s !== "" && (v === null || isNaN(v));
+        if (bad) {
+          input.setAttribute("aria-invalid", "true");
+          input.setAttribute("aria-describedby", errId);
+        } else {
+          input.removeAttribute("aria-invalid");
+          input.removeAttribute("aria-describedby");
+        }
+        err.hidden = !bad;
+        var next = bad ? null : v;
+        if (next === f[key]) return;
+        f[key] = next;
+        updateFilterBadge();
+        scheduleRender(400);
+      });
+      return el("div", { className: "dads-form-control-label", "data-size": "sm" }, [
+        el("label", { className: "dads-form-control-label__label", for: id, text: label }),
+        el("div", { className: "dads-form-control-label__field" }, [el("span", { className: "dads-input-text" }, [input, err])]),
+      ]);
+    }
+    return el("div", { className: "app-filter-range" }, [
+      field("min", "最小(以上)", st.min),
+      field("max", "最大(以下)", st.max),
+    ]);
   }
 
   function updateFilterBadge() {
     var active = 0;
     if (!$("range-fields").hidden && ($("range-from").value || $("range-to").value)) active++;
-    if ($("filter-col") && $("filter-col").value) {
-      var all = $("filter-values").querySelectorAll("input[data-fv]");
-      var on = currentFilterValues().length;
-      if (on < all.length) active++;
-    }
+    active += state.filters.filter(isFilterActive).length;
     var b = $("filter-badge");
     b.textContent = "";
     if (active) b.appendChild(el("span", { className: "dads-chip-label", "data-style": "filled-1", "data-color": "blue", text: active + " 件適用中" }));
@@ -901,7 +1053,6 @@
         ys.push({ name: c.name, right: state.yRight.has(c.name), color: numericColorIndex(c.name) });
       }
     });
-    var fcol = $("filter-col").value;
     var chartType = (document.querySelector('input[name="chartType"]:checked') || {}).value || "line";
     var agg = $("agg").value;
     var usesRight = agg !== "count" && ys.some(function (y) { return y.right; });
@@ -917,7 +1068,9 @@
       bucket: $("bucket").value,
       from: from,
       to: to,
-      filter: fcol ? { col: fcol, values: currentFilterValues() } : null,
+      filters: state.filters.filter(isFilterActive).map(function (f) {
+        return { col: f.col, kind: f.kind, values: f.values && f.values.slice(), min: f.min, max: f.max };
+      }),
       display: display,
       labels: {
         title: $("chart-title").value,
@@ -1018,6 +1171,7 @@
     $("chart-meta").textContent = meta;
 
     var notes = res.notes.concat(out.notes);
+    if (res.rowsFiltered) notes.push("絞り込みの条件に当てはまらない " + res.rowsFiltered.toLocaleString("ja-JP") + " 行は除外しています。");
     if (res.excludedX) notes.push("X 軸の値が空または解析できない " + res.excludedX.toLocaleString("ja-JP") + " 行は除外しています。");
     var ul = $("chart-notes");
     ul.textContent = "";
@@ -1427,14 +1581,7 @@
     $("btn-svg").addEventListener("click", saveSVG);
     $("btn-csv").addEventListener("click", saveCSV);
     $("range-clear").addEventListener("click", function () { $("range-from").value = ""; $("range-to").value = ""; onSettingsChange(); });
-    $("filter-all").addEventListener("click", function () {
-      $("filter-values").querySelectorAll("input[data-fv]").forEach(function (b) { b.checked = true; });
-      onSettingsChange();
-    });
-    $("filter-none").addEventListener("click", function () {
-      $("filter-values").querySelectorAll("input[data-fv]").forEach(function (b) { b.checked = false; });
-      onSettingsChange();
-    });
+    $("filter-add").addEventListener("click", function () { addFilter($("filter-add-col").value); });
     ["range-from", "range-to", "begin-zero", "show-points", "gap-factor"].forEach(function (id) {
       $(id).addEventListener("change", onSettingsChange);
     });

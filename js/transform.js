@@ -50,7 +50,8 @@
   /**
    * @param ctx  {cols: {name: colDef}, mat: {name: materialized}, rowCount}
    * @param cfg  {chartType, chartTypeRight, x, ys:[{name, right, color}], split, agg, bucket, from, to,
-   *              filter:{col, values:[]}|null, display:{tz, calendar, fyStart}, colors:{colorKey: "#rrggbb"}}
+   *              filters:[{col, kind:"values", values:[]} | {col, kind:"range", min, max}],
+   *              display:{tz, calendar, fyStart}, colors:{colorKey: "#rrggbb"}}
    */
   function build(ctx, cfg) {
     var notes = [];
@@ -86,22 +87,16 @@
 
     /* --- 行の絞り込み --- */
     var n = ctx.rowCount;
-    var fvals = null, allowed = null;
-    if (cfg.filter && cfg.filter.col && ctx.mat[cfg.filter.col] && cfg.filter.values) {
-      fvals = ctx.mat[cfg.filter.col].values;
-      allowed = new Set(cfg.filter.values);
-    }
+    var match = compileFilters(ctx, cfg.filters);
     var useRange = xType === "datetime" && (cfg.from != null || cfg.to != null);
     var idx = [];
+    var rowsFiltered = 0;
     var xv = xm.values;
     for (var i = 0; i < n; i++) {
       var x = xv[i];
       if (x === null || x === undefined) continue;
       if (useRange && ((cfg.from != null && x < cfg.from) || (cfg.to != null && x > cfg.to))) continue;
-      if (allowed) {
-        var fv = fvals[i] === null ? EMPTY_LABEL : String(fvals[i]);
-        if (!allowed.has(fv)) continue;
-      }
+      if (match && !match(i)) { rowsFiltered++; continue; }
       idx.push(i);
     }
     var excludedX = n - xv.filter(function (v) { return v !== null && v !== undefined; }).length;
@@ -202,6 +197,7 @@
       rowsUsed: idx.length,
       rowsTotal: n,
       excludedX: excludedX,
+      rowsFiltered: rowsFiltered,
       notes: notes,
       sharedX: false,
       labels: null,
@@ -295,6 +291,43 @@
     return out;
   }
 
+  /**
+   * 絞り込みの条件(すべて AND)を、行番号 → 残すかどうか の関数にする。効く条件がなければ null。
+   *   values: 表示する値の一覧(空の値は「(空)」)。values が null の条件は無視
+   *   range:  min 以上・max 以下(どちらか片方でもよい)。空の値は除く。min・max がどちらも null の条件は無視
+   * 列が見つからない条件も無視する。
+   */
+  function compileFilters(ctx, filters) {
+    var tests = [];
+    (filters || []).forEach(function (f) {
+      var m = f && f.col ? ctx.mat[f.col] : null;
+      if (!m) return;
+      var vals = m.values;
+      if (f.kind === "values") {
+        if (!f.values) return;
+        var allowed = new Set(f.values);
+        tests.push(function (i) {
+          var v = vals[i];
+          return allowed.has(v === null || v === undefined ? EMPTY_LABEL : String(v));
+        });
+      } else if (f.kind === "range") {
+        var lo = f.min == null || isNaN(f.min) ? null : f.min;
+        var hi = f.max == null || isNaN(f.max) ? null : f.max;
+        if (lo === null && hi === null) return;
+        tests.push(function (i) {
+          var v = vals[i];
+          if (typeof v !== "number" || isNaN(v)) return false;
+          return (lo === null || v >= lo) && (hi === null || v <= hi);
+        });
+      }
+    });
+    if (!tests.length) return null;
+    return function (i) {
+      for (var k = 0; k < tests.length; k++) if (!tests[k](i)) return false;
+      return true;
+    };
+  }
+
   function fillPeriods(keys, gran, display) {
     if (keys.length < 2) return keys;
     var unit = gran === "fiscal" ? "year" : gran === "fquarter" ? "quarter" : gran;
@@ -380,7 +413,9 @@
   return {
     MAX_SERIES: MAX_SERIES,
     AGG_LABEL: AGG_LABEL,
+    EMPTY_LABEL: EMPTY_LABEL,
     build: build,
+    compileFilters: compileFilters,
     colorKey: colorKey,
     toTable: toTable,
     toCSV: toCSV,

@@ -90,7 +90,7 @@ test("和暦の月次 CSV(行順ばらばら)→ 時刻順・年度集計", () =
   const split = T.build(ctx, { chartType: "stacked", x: "年月", ys: [{ name: "件数" }], split: "地域", agg: "sum", bucket: "month", display });
   assert.deepEqual(split.series.map((s) => s.label), ["東京", "大阪"]);
 
-  const filtered = T.build(ctx, { chartType: "line", x: "年月", ys: [{ name: "件数" }], agg: "none", bucket: "raw", filter: { col: "地域", values: ["大阪"] }, display });
+  const filtered = T.build(ctx, { chartType: "line", x: "年月", ys: [{ name: "件数" }], agg: "none", bucket: "raw", filters: [{ col: "地域", kind: "values", values: ["大阪"] }], display });
   assert.equal(filtered.rowsUsed, 2);
 
   // 年度データは欠けた年度も軸に並ぶ
@@ -251,7 +251,7 @@ test("利用者が指定した色(colorKey・cfg.colors)", () => {
   assert.equal(split2.series.find((s) => s.label === "大阪").color, "#ff0000");
 
   // 絞り込みで系列が減っても、値の色は変わらない
-  const filtered = T.build(ctx, Object.assign({}, base, { ys: [{ name: "件数" }], split: "地域", colors, filter: { col: "地域", values: ["大阪"] } }));
+  const filtered = T.build(ctx, Object.assign({}, base, { ys: [{ name: "件数" }], split: "地域", colors, filters: [{ col: "地域", kind: "values", values: ["大阪"] }] }));
   assert.equal(filtered.series.length, 1);
   assert.equal(filtered.series[0].color, "#ff0000");
   assert.equal(filtered.series[0].colorIndex, osaka.colorIndex);
@@ -262,4 +262,51 @@ test("利用者が指定した色(colorKey・cfg.colors)", () => {
   assert.equal(tokyoDays.colorKey, "s\u0000東京\u0000日数");
   assert.equal(tokyoDays.color, "#00ff00");
   assert.equal(multi.series.filter((s) => s.color).length, 1);
+});
+
+test("絞り込み: 複数の条件(AND)・数値の範囲・空の値", () => {
+  const csv = [
+    "日付,地域,種別,値",
+    "2026-04-01,東京,A,10",
+    "2026-04-02,東京,B,20",
+    "2026-04-03,大阪,A,30",
+    "2026-04-04,大阪,B,40",
+    "2026-04-05,,A,50",
+    "2026-04-06,東京,A,",
+  ].join("\n");
+  const { ctx } = load(csv, "f.csv");
+  const base = { chartType: "line", x: "日付", ys: [{ name: "値" }], agg: "none", bucket: "raw", display };
+  const used = (filters) => T.build(ctx, Object.assign({}, base, { filters })).rowsUsed;
+
+  // カテゴリ 2 列の AND
+  assert.equal(used([
+    { col: "地域", kind: "values", values: ["東京", "大阪"] },
+    { col: "種別", kind: "values", values: ["A"] },
+  ]), 3);
+  // 空の値は「(空)」で選ぶ
+  assert.equal(used([{ col: "地域", kind: "values", values: [T.EMPTY_LABEL] }]), 1);
+
+  // 範囲: 境界を含む・片側だけ・空の値は除く
+  assert.equal(used([{ col: "値", kind: "range", min: 20, max: 40 }]), 3);
+  assert.equal(used([{ col: "値", kind: "range", min: 30, max: null }]), 3);
+  assert.equal(used([{ col: "値", kind: "range", min: null, max: 10 }]), 1);
+
+  // カテゴリ + 範囲の AND
+  const r = T.build(ctx, Object.assign({}, base, { filters: [
+    { col: "地域", kind: "values", values: ["東京"] },
+    { col: "値", kind: "range", min: 15, max: null },
+  ] }));
+  assert.equal(r.rowsUsed, 1);
+  assert.equal(r.rowsFiltered, 5);
+  assert.deepEqual(r.series[0].data.map((p) => p.y), [20]);
+
+  // 効かない条件は無視する(列がない・values が null・min/max がどちらも null)
+  const none = T.build(ctx, Object.assign({}, base, { filters: [
+    { col: "ない列", kind: "values", values: [] },
+    { col: "地域", kind: "values", values: null },
+    { col: "値", kind: "range", min: null, max: null },
+  ] }));
+  assert.equal(none.rowsUsed, 6);
+  assert.equal(none.rowsFiltered, 0);
+  assert.equal(T.compileFilters(ctx, []), null);
 });

@@ -37,6 +37,7 @@ node --test tests/*.test.js
 - **左右の軸の種類**: 右軸の種類は `cfg.chartTypeRight`。混合グラフ(データセットごとの `type`)で描いている。棒の軸は常に 0 から始める。
 - **タイトル・注記・出典**: グラフの中に描くので PNG / SVG にも入る。注記・出典はプラグイン `vizFooter`(レイアウトボックス)で描いている。
 - **グラフ上のコメント**: `state.annotations`(`{id, x, y, axis, text, dx, dy}`)を `cfg.annotations` で渡し、プラグイン `vizNotes` が描く。x・y はデータの値(カテゴリ軸の x はラベル文字列)、`dx`・`dy` は吹き出しまでのピクセル。文字の入力やドラッグでは集計をやり直さず、`refreshNotes()` でプラグインの設定と `state.lastCfg`(SVG 保存用)だけを差し替える。
+- **絞り込みの条件**: `state.filters`(`{id, col, kind: "values"|"range", values, min, max}`、すべて AND)を `cfg.filters` で渡し、`VizTransform.compileFilters` が判定する。values が null なら「すべて」(絞り込まない)。列名の変更では `col` を付け替え、列の型の変更などで列がなくなった・型が合わなくなった条件は `pruneFilters()` で消す。ファイルを読み直すと消える。X 軸の期間(`cfg.from` / `cfg.to`)は別の欄。
 - **表示項目の色**: 自動の色は `colorIndex`(PALETTE の番号)。利用者の指定は `state.colors`(`{colorKey: "#rrggbb"}`)を `cfg.colors` で渡し、`transform.js` が系列に `colorKey` / `color` を付ける。キーは `VizTransform.colorKey`(Y 列 `y`・分割値 `g`・分割 × 複数 Y `s`・円グラフ `p`)。描く色は `seriesColor(s)`(指定 → 自動の順)で、`buildConfig` は描いた項目の一覧 `items` を返し、画面の「表示項目の色」はそれから作る。列名の変更ではキーの列名も付け替える。色を選ぶポップオーバーは body に置いた絶対配置なので、スクロール(設定欄の中も含む)で閉じる(閉じないと位置がずれ、ラベルの入力欄を押したつもりで「自動に戻す」を押してしまう)。
 - **CSV / TSV の行番号**: 列名の行・データの開始行(`headerRow` / `dataRow`)は、空行も数えた 1 始まりのレコード番号。空行は開始行で切り出した後に除く。列名の変更(`renameColumn`)は再解析せず、`state.cols` / `state.mat` などのキーをその場で付け替える。
 - サンプルは `sample/monthly_wareki.csv` と `sample/preamble_units.csv`(前置き・単位行つき)。実システムのログなど公開できないデータはコミットしない。

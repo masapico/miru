@@ -320,20 +320,15 @@
                 <button class="dads-button" data-type="text" data-size="sm" type="button" id="range-clear">期間をクリア</button>
               </div>
             </div>
-            <div class="dads-form-control-label" data-size="sm">
-              <label class="dads-form-control-label__label" for="filter-col">カテゴリで絞り込む列</label>
-              <div class="dads-form-control-label__field" data-select="filter-col"></div>
-            </div>
-            <fieldset id="filter-values-field" class="dads-form-control-label" data-size="sm" hidden>
-              <legend class="dads-form-control-label__legend">
-                <span class="dads-form-control-label__label">表示する値</span>
-              </legend>
-              <div class="app-inline-buttons">
-                <button class="dads-button" data-type="text" data-size="xs" type="button" id="filter-all">すべて選択</button>
-                <button class="dads-button" data-type="text" data-size="xs" type="button" id="filter-none">すべて解除</button>
+            <ul id="filter-list" class="app-filter-list"></ul>
+            <div class="dads-form-control-label" data-size="sm" id="filter-add-field">
+              <label class="dads-form-control-label__label" for="filter-add-col">条件を追加</label>
+              <p id="filter-add-help" class="dads-form-control-label__support-text">カテゴリの列は表示する値を、数値の列は範囲を指定します。すべての条件に当てはまる行だけを表示します</p>
+              <div class="dads-form-control-label__field app-filter-add">
+                <span data-select="filter-add-col"></span>
+                <button class="dads-button" data-type="outline" data-size="sm" type="button" id="filter-add">追加</button>
               </div>
-              <div class="dads-form-control-label__field app-check-scroll" id="filter-values"></div>
-            </fieldset>
+            </div>
           </div>
         </details>
 

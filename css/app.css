@@ -521,6 +521,73 @@ code {
   border-radius: 8px;
 }
 
+/* 絞り込みの条件 */
+.app-filter-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-filter-item {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--app-border-subtle);
+  border-radius: 8px;
+  background: var(--app-surface-sub);
+}
+
+.app-filter-item__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.app-filter-item__title {
+  margin: 0;
+  font-size: calc(16 / 16 * 1rem);
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.app-filter-item .app-check-scroll {
+  background: var(--app-surface);
+}
+
+.app-filter-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.app-filter-range .dads-form-control-label {
+  justify-content: flex-start;
+}
+
+.app-filter-more {
+  margin: 0;
+  font-size: calc(14 / 16 * 1rem);
+}
+
+.app-filter-add {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.app-filter-add > [data-select] {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-filter-add .dads-select {
+  width: 100%;
+}
+
 /* 設定パネル内のアコーディオンは見出しを小さく */
 .app-accordion-compact .dads-accordion__summary h3 {
   font-size: calc(17 / 16 * 1rem);
