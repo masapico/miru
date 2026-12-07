@@ -1,20 +1,21 @@
 # CLAUDE.md
 
-Miru は閉域網で使うデータ可視化ツール。CSV / TSV / JSON / JSONL をブラウザ内で読み込み、Chart.js でグラフを描く。
+Miru は閉域網で使うデータ可視化ツール。CSV / TSV / Excel(.xlsx / .xlsm) / JSON / JSONL をブラウザ内で読み込み、Chart.js でグラフを描く。
 静的な HTML / CSS / JavaScript だけで動き、ビルドはない。`index.html` を `file://` で開いても動く。
 
 ## 守ること
 
 - **外部と通信しない**: CDN・Web フォント・外部 API は使わない。ライブラリは `vendor/` に同梱し、`vendor/LICENSES.md` に版・取得元・改変点を書く。vendor のファイルはなるべく改変しない(必要な補いはアプリ側のコードで行う)。
-- **ビルドなし・ES Modules なし**: 各ファイルは IIFE で、`window.VizDate` / `VizParser` / `VizSchema` / `VizHistogram` / `VizTransform` / `VizAnalysis` / `VizChart` に公開する。`index.html` の `<script>` の並び順が依存関係の順。
-- **DOM に依存させない**: `js/datetime.js`・`parser.js`・`schema.js`・`histogram.js`・`transform.js`・`analysis.js` は Node でテストするため、DOM を使わない(`module.exports` にも公開している)。
+- **ビルドなし・ES Modules なし**: 各ファイルは IIFE で、`window.VizDate` / `VizWorkbook` / `VizParser` / `VizSchema` / `VizHistogram` / `VizTransform` / `VizAnalysis` / `VizChart` に公開する。`index.html` の `<script>` の並び順が依存関係の順。
+- **DOM に依存させない**: `js/datetime.js`・`workbook.js`・`parser.js`・`schema.js`・`histogram.js`・`transform.js`・`analysis.js` は Node でテストするため、DOM を使わない(`module.exports` にも公開している)。
 - **画面は デジタル庁デザインシステム(DADS)の HTML スニペットを使う**(`vendor/dads/`)。色は DADS のトークンや、`chart-view.js` の PALETTE を使う。
 - **文言は日本語**。括弧は半角 `( )` に揃えている。
 
 ## 構成とデータの流れ
 
 ```
-parser.js     文字コード判定・各形式の解析 → {columns, rows}
+workbook.js   Excel のブックを開く(SheetJS)・シートを解析前の行の配列にする
+parser.js     文字コード判定・各形式の解析 → {columns, rows}。行の配列からは parseRows
 schema.js     列の型の推定(日時/数値/カテゴリ/文字列)・値の配列化
 datetime.js   日時・和暦・年度の解析と表示、期間の切り捨て
 histogram.js  ヒストグラムの階級の決め方(makeBins)・度数(countBins)・要約統計量(stats)
@@ -44,6 +45,7 @@ node --test tests/*.test.js
 - **ヒストグラムへの出入り・分布パネル**: グラフの種類をヒストグラムにすると `enterHistogram` が X・集計・時間の単位・系列の分割・コメントを `state.beforeHist` に覚え、ほかの種類に戻すと `leaveHistogram` が戻す。ヒストグラムの間は X の選択肢が数値列だけ(`xOptions`)。要約の表の「分布を見る」は分布パネル(`state.dist`、2 つ目の Chart.js `state.distChart`)を開き、メインの絞り込み・期間・分割を写した設定(`distConfig`)で同じ `T.build` / `V.render` を使う。メインを描き直すたびにパネルも描き直す。
 - **絞り込みの条件**: `state.filters`(`{id, col, kind: "values"|"range", values, min, max}`、すべて AND)を `cfg.filters` で渡し、`VizTransform.compileFilters` が判定する。values が null なら「すべて」(絞り込まない)。列名の変更では `col` を付け替え、列の型の変更などで列がなくなった・型が合わなくなった条件は `pruneFilters()` で消す。ファイルを読み直すと消える。X 軸の期間(`cfg.from` / `cfg.to`)は別の欄。
 - **表示項目の色**: 自動の色は `colorIndex`(PALETTE の番号)。利用者の指定は `state.colors`(`{colorKey: "#rrggbb"}`)を `cfg.colors` で渡し、`transform.js` が系列に `colorKey` / `color` を付ける。キーは `VizTransform.colorKey`(Y 列 `y`・分割値 `g`・分割 × 複数 Y `s`・円グラフ `p`)。描く色は `seriesColor(s)`(指定 → 自動の順)で、`buildConfig` は描いた項目の一覧 `items` を返し、画面の「表示項目の色」はそれから作る。列名の変更ではキーの列名も付け替える。色を選ぶポップオーバーは body に置いた絶対配置なので、スクロール(設定欄の中も含む)で閉じる(閉じないと位置がずれ、ラベルの入力欄を押したつもりで「自動に戻す」を押してしまう)。
+- **Excel の読み込み**: `W.isWorkbook`(ZIP・OLE の署名か拡張子 .xlsx / .xlsm)なら、`W.open` で開いたブックを `state.file.book` に持ち(シートを替えても開き直さない)、`W.readSheet` の行の配列を `P.parseRows` に渡す。そこから先(列名の行・開始行・`rawHead`)は CSV と同じ `gridToTable`。シートは `state.loadOpt.sheet`(番号。既定は最初に表示されるシート)で、替えると新しいファイルと同じく設定を初期化する。セルの値は表示形式を付ける前の値。日付の表示形式のセルはタイムゾーンを持たない文字列(書式の細かさに合わせて `YYYY` / `YYYY-MM` / `YYYY-MM-DD` / `YYYY-MM-DD HH:mm:ss`、時刻だけは `HH:mm:ss`)にして、ほかの形式と同じ日時の推定に乗せる。経過時間(`[h]:mm`)は数値のまま。SheetJS はどんなバイト列も表として読んでしまうので、ZIP 以外は渡さない(OLE は .xls・パスワード付きとして断る)。
 - **CSV / TSV の行番号**: 列名の行・データの開始行(`headerRow` / `dataRow`)は、空行も数えた 1 始まりのレコード番号。空行は開始行で切り出した後に除く。列名の変更(`renameColumn`)は再解析せず、`state.cols` / `state.mat` などのキーをその場で付け替える。
 - サンプルは `sample/monthly_wareki.csv` と `sample/preamble_units.csv`(前置き・単位行つき)。実システムのログなど公開できないデータはコミットしない。
 

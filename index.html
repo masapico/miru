@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Miru</title>
-<meta name="description" content="Miru: JSONL / CSV ファイルをブラウザ内で読み込み、項目を選んでグラフを作成します。">
+<meta name="description" content="Miru: CSV/Excel/JSONL ファイルをブラウザ内で読み込み、項目を選んでグラフを作成します。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 21V3h2v16h16v2H3Zm4-4V10h3v7H7Zm5 0V6h3v11h-3Zm5 0v-4h3v4h-3Z' fill='%233460fb'/%3E%3C/svg%3E">
 <!-- デジタル庁デザインシステム(HTML版コードスニペット / MIT License) -->
 <link rel="stylesheet" href="vendor/dads/global.css">
@@ -32,8 +32,8 @@
       <path d="M3 21V3h2v16h16v2H3Zm4-4V10h3v7H7Zm5 0V6h3v11h-3Zm5 0v-4h3v4h-3Z" fill="currentcolor"/>
     </svg>
     <div>
-      <p class="app-header__title">Miru<span class="app-header__sub">データ可視化ツール</span></p>
-      <p class="app-header__lead">CSVファイル等をブラウザ内で読み込んでグラフを作成します。ファイルはサーバーへ送信されません。</p>
+      <p class="app-header__title">Miru<span class="app-header__sub">v1.3.1 データ可視化ツール</span></p>
+      <p class="app-header__lead">CSVやExcelファイルをブラウザ内で読み込んでグラフを作成します。サーバーへ送信されません。</p>
     </div>
   </div>
 </header>
@@ -45,10 +45,10 @@
     <div class="dads-heading" data-size="24">
       <h1 id="h-load" class="dads-heading__heading">1. データを読み込む</h1>
     </div>
-    <p class="app-text-muted">対応形式: CSV(.csv), TSV(.tsv), JSON Lines(.jsonl / .ndjson / .log), JSON 配列(.json)。文字コードは UTF-8 / Shift_JIS を自動判定します。</p>
+    <p class="app-text-muted">対応形式: CSV(.csv), Excel(.xlsx/.xlsm), TSV(.tsv), JSON 配列(.json), JSON Lines(.jsonl/.ndjson/.log) 。文字コードは UTF-8 / Shift_JIS を自動判定します。</p>
 
     <dads-file-upload id="file-upload" class="dads-file-upload" max-file-size="300MB">
-      <input class="dads-file-upload__input" type="file" name="file" accept=".csv,.tsv,.txt,.json,.jsonl,.ndjson,.log" data-js-input>
+      <input class="dads-file-upload__input" type="file" name="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.json,.jsonl,.ndjson,.log" data-js-input>
 
       <div class="dads-u-visually-hidden" aria-live="polite" data-js-announcer></div>
       <div class="dads-u-visually-hidden" aria-live="assertive" data-js-announcer-assertive></div>
@@ -117,12 +117,16 @@
             <label class="dads-form-control-label__label" for="opt-format">ファイル形式</label>
             <div class="dads-form-control-label__field" data-select="opt-format"></div>
           </div>
-          <div class="dads-form-control-label" data-size="sm">
+          <div class="dads-form-control-label" data-size="sm" id="opt-sheet-field" hidden>
+            <label class="dads-form-control-label__label" for="opt-sheet">シート</label>
+            <div class="dads-form-control-label__field" data-select="opt-sheet"></div>
+          </div>
+          <div class="dads-form-control-label" data-size="sm" id="opt-encoding-field">
             <label class="dads-form-control-label__label" for="opt-encoding">文字コード</label>
             <div class="dads-form-control-label__field" data-select="opt-encoding"></div>
           </div>
           <div class="dads-form-control-label" data-size="sm">
-            <label class="dads-form-control-label__label" for="opt-header">列名の行(CSV / TSV)</label>
+            <label class="dads-form-control-label__label" for="opt-header">列名の行(CSV/TSV/Excel)</label>
             <div class="dads-form-control-label__field" data-select="opt-header"></div>
           </div>
           <div class="dads-form-control-label" data-size="sm">
@@ -766,9 +770,11 @@
 <script src="vendor/chartjs/chartjs-plugin-zoom.min.js"></script>
 <script src="vendor/canvas2svg/canvas2svg.js"></script>
 <script src="vendor/papaparse/papaparse.min.js"></script>
+<script src="vendor/sheetjs/xlsx.mini.min.js"></script>
 <script src="vendor/dads/components/file-upload/file-upload.js"></script>
 <script src="js/datetime.js"></script>
 <script src="js/date-adapter.js"></script>
+<script src="js/workbook.js"></script>
 <script src="js/parser.js"></script>
 <script src="js/schema.js"></script>
 <script src="js/histogram.js"></script>

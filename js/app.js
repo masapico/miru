@@ -3,7 +3,7 @@
  */
 (function () {
   "use strict";
-  var D = window.VizDate, P = window.VizParser, S = window.VizSchema, T = window.VizTransform, V = window.VizChart, H = window.VizHistogram;
+  var D = window.VizDate, P = window.VizParser, S = window.VizSchema, T = window.VizTransform, V = window.VizChart, H = window.VizHistogram, W = window.VizWorkbook;
 
   var CHART_TYPES = [
     ["line", "折れ線"], ["area", "面"], ["bar", "棒"],
@@ -18,12 +18,13 @@
   var TYPE_OPTIONS = [["datetime", "日時"], ["number", "数値"], ["category", "カテゴリ"], ["text", "文字列"]];
   var MAX_Y = 8;
   var LOADING_MIN_BYTES = 1048576; // これ以上のファイルは、解析の前に「読み込み中」を表示する
+  var LOADING_MIN_BYTES_BOOK = 131072; // Excel のブックは圧縮されていて展開が重いので、基準を下げる
   var RAW_HEAD_STEP = 20; // 「ファイルの先頭」の最小の表示行数と、1 回に増やす行数
 
   var state = {
-    file: null,          // {name, size, buf}
-    // headerRow / dataRow は 1 始まり(null は自動)。colNames は列番号順の、画面で付けた列名
-    loadOpt: { format: "auto", encoding: "auto", header: "yes", headerRow: null, dataRow: null, colNames: [], tz: "JST", fyStart: 4 },
+    file: null,          // {name, size, buf, isBook, book}。book は開いた Excel のブック(VizWorkbook.open の結果)
+    // headerRow / dataRow は 1 始まり(null は自動)。colNames は列番号順の、画面で付けた列名。sheet は Excel のシートの番号
+    loadOpt: { format: "auto", encoding: "auto", sheet: null, header: "yes", headerRow: null, dataRow: null, colNames: [], tz: "JST", fyStart: 4 },
     table: null,
     rawShown: RAW_HEAD_STEP, // 「ファイルの先頭」に表示する行数
     defs: [],
@@ -188,9 +189,10 @@
     $("chart-meta").textContent = "読み込み中…";
     if (file.size >= LOADING_MIN_BYTES) showLoading("ファイルを読み込んでいます…(" + file.name + "、" + fmtBytes(file.size) + ")");
     file.arrayBuffer().then(function (buf) {
-      state.file = { name: file.name, size: file.size, buf: buf, ref: file };
+      state.file = { name: file.name, size: file.size, buf: buf, ref: file, isBook: W.isWorkbook(buf, file.name), book: null };
       state.loadOpt.format = "auto";
       state.loadOpt.encoding = "auto";
+      state.loadOpt.sheet = null;
       resetRowOptions();
       loadData(true);
     }).catch(function (err) {
@@ -218,7 +220,7 @@
 
   /** 解析して画面に出す。大きなファイルは「読み込み中」を表示してから行う */
   function loadData(isNewFile) {
-    if (!state.file || state.file.size < LOADING_MIN_BYTES) { hideLoading(); loadDataNow(isNewFile); return; }
+    if (!state.file || state.file.size < (state.file.isBook && !state.file.book ? LOADING_MIN_BYTES_BOOK : LOADING_MIN_BYTES)) { hideLoading(); loadDataNow(isNewFile); return; }
     var file = state.file;
     showLoading("データを解析しています…(" + file.name + "、" + fmtBytes(file.size) + ")");
     afterPaint(function () {
@@ -257,34 +259,43 @@
     return { tz: state.loadOpt.tz, fyStart: state.loadOpt.fyStart };
   }
 
-  /** デコード → 解析 → 型推論 → 値配列化 */
+  /** デコード(Excel はブックを開いてシートを読む)→ 解析 → 型推論 → 値配列化 */
   function loadDataNow(isNewFile) {
     clearBanners();
+    var file = state.file;
     var dec, table;
+    var opt = {
+      format: state.loadOpt.format,
+      fileName: file.name,
+      hasHeader: state.loadOpt.header !== "no",
+      headerRow: state.loadOpt.headerRow,
+      dataRow: state.loadOpt.dataRow,
+      columnNames: state.loadOpt.colNames,
+    };
     try {
-      dec = P.decode(state.file.buf, state.loadOpt.encoding);
-      table = P.parse(dec.text, {
-        format: state.loadOpt.format,
-        fileName: state.file.name,
-        hasHeader: state.loadOpt.header !== "no",
-        headerRow: state.loadOpt.headerRow,
-        dataRow: state.loadOpt.dataRow,
-        columnNames: state.loadOpt.colNames,
-      });
+      if (file.isBook) {
+        if (!file.book) file.book = W.open(file.buf);
+        if (state.loadOpt.sheet == null) state.loadOpt.sheet = file.book.first;
+        opt.format = "xlsx";
+        table = P.parseRows(W.readSheet(file.book, state.loadOpt.sheet), opt);
+      } else {
+        dec = P.decode(file.buf, state.loadOpt.encoding);
+        table = P.parse(dec.text, opt);
+      }
     } catch (err) {
-      showBanner("error", "データを解析できませんでした", [
-        String(err && err.message || err),
-        "「ファイル形式」「文字コード」の設定を変えて再度お試しください。",
-      ]);
-      $("load-result").hidden = false;
+      showBanner("error", "データを解析できませんでした", [String(err && err.message || err)].concat(
+        file.isBook ? [] : ["「ファイル形式」「文字コード」の設定を変えて再度お試しください。"]));
+      $("load-result").hidden = !!(file.isBook && !file.book);
       renderLoadOptions(dec ? dec.encoding : "utf-8", null);
       $("viz-section").hidden = true;
       return;
     }
     state.table = table;
-    state.encoding = dec.encoding;
+    state.encoding = dec ? dec.encoding : null;
     if (!table.rows.length || !table.columns.length) {
-      showBanner("error", "データ行が見つかりません", ["ファイルの中身、または「ファイル形式」「列名の行の位置」「データの開始行」の設定を確認してください。"]);
+      showBanner("error", "データ行が見つかりません", [file.isBook
+        ? "シートの中身、または「シート」「列名の行の位置」「データの開始行」の設定を確認してください。"
+        : "ファイルの中身、または「ファイル形式」「列名の行の位置」「データの開始行」の設定を確認してください。"]);
     }
     if (table.errorCount) {
       var lines = table.errors.slice(0, 5).map(function (e) {
@@ -305,7 +316,7 @@
     });
     reportInvalid();
 
-    renderLoadOptions(dec.encoding, table);
+    renderLoadOptions(state.encoding, table);
     // 列名の行・データの開始行が下の方にあっても、その少し先まで見えるようにする(広げた表示は縮めない)
     var need = Math.max(RAW_HEAD_STEP, (table.dataRow || 0) + 5);
     state.rawShown = isNewFile ? need : Math.max(state.rawShown, need);
@@ -348,13 +359,28 @@
   /* ---------- 読み込み結果の表示 ---------- */
 
   function renderLoadOptions(encoding, table) {
-    var fmtLabel = table ? "自動(" + P.FORMAT_LABEL[table.format] + ")" : "自動";
-    mountSelect("opt-format", [["auto", fmtLabel], ["jsonl", "JSON Lines"], ["json", "JSON 配列"], ["csv", "CSV"], ["tsv", "TSV"]], state.loadOpt.format)
-      .addEventListener("change", function (e) { state.loadOpt.format = e.target.value; resetRowOptions(); loadData(false); });
-    var encLabel = { "utf-8": "UTF-8", shift_jis: "Shift_JIS", "utf-16le": "UTF-16LE", "utf-16be": "UTF-16BE" };
-    mountSelect("opt-encoding", [["auto", "自動(" + (encLabel[encoding] || encoding) + ")"], ["utf-8", "UTF-8"], ["shift_jis", "Shift_JIS"], ["utf-16le", "UTF-16LE"]], state.loadOpt.encoding)
-      .addEventListener("change", function (e) { state.loadOpt.encoding = e.target.value; loadData(false); });
-    var isDelim = table && (table.format === "csv" || table.format === "tsv");
+    var book = state.file && state.file.book;
+    if (book) {
+      // Excel: 形式は変えられない。文字コードの代わりにシートを選ぶ
+      mountSelect("opt-format", [["xlsx", P.FORMAT_LABEL.xlsx]], "xlsx", { disabled: true });
+      mountSelect("opt-sheet", book.sheets.map(function (sh, i) { return [i, sh.name + (sh.hidden ? "(非表示)" : "")]; }), state.loadOpt.sheet)
+        .addEventListener("change", function (e) {
+          state.loadOpt.sheet = parseInt(e.target.value, 10);
+          resetRowOptions();
+          loadData(true); // 列が変わるので、新しいファイルと同じく設定を初期化する
+        });
+    } else {
+      var fmtLabel = table ? "自動(" + P.FORMAT_LABEL[table.format] + ")" : "自動";
+      mountSelect("opt-format", [["auto", fmtLabel], ["jsonl", "JSON Lines"], ["json", "JSON 配列"], ["csv", "CSV"], ["tsv", "TSV"]], state.loadOpt.format)
+        .addEventListener("change", function (e) { state.loadOpt.format = e.target.value; resetRowOptions(); loadData(false); });
+      var encLabel = { "utf-8": "UTF-8", shift_jis: "Shift_JIS", "utf-16le": "UTF-16LE", "utf-16be": "UTF-16BE" };
+      mountSelect("opt-encoding", [["auto", "自動(" + (encLabel[encoding] || encoding) + ")"], ["utf-8", "UTF-8"], ["shift_jis", "Shift_JIS"], ["utf-16le", "UTF-16LE"]], state.loadOpt.encoding)
+        .addEventListener("change", function (e) { state.loadOpt.encoding = e.target.value; loadData(false); });
+    }
+    $("opt-sheet-field").hidden = !book;
+    $("opt-encoding-field").hidden = !!book;
+    // 行番号で列名の行・データの開始行を決める形式(CSV / TSV / Excel)
+    var isDelim = table && (table.format === "csv" || table.format === "tsv" || table.format === "xlsx");
     var hdr = mountSelect("opt-header", [["yes", "あり"], ["no", "なし"]], state.loadOpt.header, { disabled: !isDelim });
     hdr.addEventListener("change", function (e) { state.loadOpt.header = e.target.value; loadData(false); });
     // 開始行: 空欄は自動。自動で決まった行は placeholder に出す
@@ -408,13 +434,13 @@
     }
     shown.forEach(function (r, i) {
       var line = i + 1;
-      var empty = r.every(function (v) { return String(v).trim() === ""; });
+      var empty = r.every(function (v) { return v == null || String(v).trim() === ""; });
       var role = null;
       if (line === t.headerRow) role = chip("列名", "blue");
       else if (line === t.dataRow) role = chip("データの開始", "green");
       else if (line < t.dataRow || empty) role = el("span", { className: "app-text-muted", text: empty ? "空行" : "読み飛ばす" });
       var cells = [];
-      for (var c = 0; c < width; c++) cells.push(el("td", { text: r[c] === undefined ? "" : String(r[c]).slice(0, 60) }));
+      for (var c = 0; c < width; c++) cells.push(el("td", { text: r[c] == null ? "" : String(r[c]).slice(0, 60) }));
       body.appendChild(el("tr", { className: line < t.dataRow && line !== t.headerRow ? "app-row-skipped" : null, "data-start": line === (t.headerRow || t.dataRow) ? "" : null }, [
         el("th", { scope: "row", className: "app-rownum", text: String(line) }),
         el("td", null, [role]),
@@ -461,7 +487,9 @@
     [
       ["ファイル", state.file.name + "(" + fmtBytes(state.file.size) + ")"],
       ["形式", P.FORMAT_LABEL[t.format] + (t.delimiter === "\t" && t.format === "csv" ? "(タブ区切り)" : "")],
-      ["文字コード", { "utf-8": "UTF-8", shift_jis: "Shift_JIS" }[state.encoding] || state.encoding],
+      state.file.book
+        ? ["シート", state.file.book.sheets[state.loadOpt.sheet].name]
+        : ["文字コード", { "utf-8": "UTF-8", shift_jis: "Shift_JIS" }[state.encoding] || state.encoding],
       ["行数", t.rows.length.toLocaleString("ja-JP")],
       ["列数", t.columns.length.toLocaleString("ja-JP")],
     ].forEach(function (kv) {

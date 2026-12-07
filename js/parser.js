@@ -1,5 +1,5 @@
 /*
- * parser.js — ファイルのデコードと JSONL / JSON / CSV / TSV の解析
+ * parser.js — ファイルのデコードと JSONL / JSON / CSV / TSV の解析、表(Excel のシートなど)からの表作り
  *
  * 出力は列指向ではなく、列名配列 + 行配列(各行は列順の値配列)。
  * ブラウザでは window.VizParser、Node では module.exports。
@@ -12,7 +12,7 @@
 })(typeof self !== "undefined" ? self : this, function (root) {
   "use strict";
 
-  var FORMAT_LABEL = { jsonl: "JSON Lines", json: "JSON 配列", csv: "CSV", tsv: "TSV" };
+  var FORMAT_LABEL = { jsonl: "JSON Lines", json: "JSON 配列", csv: "CSV", tsv: "TSV", xlsx: "Excel(xlsx)" };
   var MAX_ERRORS_KEPT = 20;
   // 「ファイルの先頭」として画面に渡す行数の上限
   var RAW_HEAD_ROWS = 1000;
@@ -282,7 +282,38 @@
         res = getPapa().parse(text, config);
       }
     }
-    var data = res.data;
+    var g = gridToTable(res.data, opt);
+    var t = g.table;
+    t.delimiter = res.meta.delimiter;
+    // 列数が揃わない行は警告として扱う(値は取り込む)
+    var expected = t.columns.length;
+    var mismatch = 0;
+    var errors = [];
+    g.body.forEach(function (r, j) {
+      if (r.length !== expected) {
+        mismatch++;
+        if (errors.length < MAX_ERRORS_KEPT) errors.push({ line: g.lineNumbers[j], message: "列数が " + r.length + "(期待値 " + expected + ")", text: r.join(res.meta.delimiter).slice(0, 80) });
+      }
+    });
+    (res.errors || []).forEach(function (e) {
+      if (e.code === "UndetectableDelimiter") return;
+      if (errors.length < MAX_ERRORS_KEPT) errors.push({ line: e.row != null ? e.row + 1 : null, message: e.message, text: "" });
+    });
+    t.errors = errors;
+    t.errorCount = mismatch;
+    t.warnOnly = true;
+    return t;
+  }
+
+  /**
+   * 解析前の行の配列(各行はセルの値の配列)から、列名の行・データの開始行を決めて表を作る。
+   * body / lineNumbers(切り出したデータ行とその行番号)は、呼び出し側が行を確かめるために返す。
+   * @param {Array<Array>} data
+   * @param {{hasHeader?: boolean, headerRow?: number, dataRow?: number}} opt 行番号は 1 始まり(空行も数える)
+   * @returns {{table: object, body: Array<Array>, lineNumbers: number[]}}
+   */
+  function gridToTable(data, opt) {
+    opt = opt || {};
     var hasHeader = opt.hasHeader !== false;
     var auto = detectHeaderRow(data);
     var headerRow = null;
@@ -301,8 +332,7 @@
       body.push(data[i]);
       lineNumbers.push(i + 1);
     }
-    var t = rowsToTable(hasHeader ? data[headerRow - 1] : [], body);
-    t.delimiter = res.meta.delimiter;
+    var t = rowsToTable(hasHeader ? data[headerRow - 1] || [] : [], body);
     t.headerRow = headerRow;
     t.dataRow = dataRow;
     // 画面で行番号を確かめるための、解析前の行(先頭のみ)と全体の行数(末尾の空行は数えない)
@@ -310,24 +340,7 @@
     while (total > 0 && !usedWidth(data[total - 1])) total--;
     t.rawHead = data.slice(0, Math.min(total, RAW_HEAD_ROWS));
     t.rawTotal = total;
-    // 列数が揃わない行は警告として扱う(値は取り込む)
-    var expected = t.columns.length;
-    var mismatch = 0;
-    var errors = [];
-    body.forEach(function (r, j) {
-      if (r.length !== expected) {
-        mismatch++;
-        if (errors.length < MAX_ERRORS_KEPT) errors.push({ line: lineNumbers[j], message: "列数が " + r.length + "(期待値 " + expected + ")", text: r.join(res.meta.delimiter).slice(0, 80) });
-      }
-    });
-    (res.errors || []).forEach(function (e) {
-      if (e.code === "UndetectableDelimiter") return;
-      if (errors.length < MAX_ERRORS_KEPT) errors.push({ line: e.row != null ? e.row + 1 : null, message: e.message, text: "" });
-    });
-    t.errors = errors;
-    t.errorCount = mismatch;
-    t.warnOnly = true;
-    return t;
+    return { table: t, body: body, lineNumbers: lineNumbers };
   }
 
   /**
@@ -347,6 +360,23 @@
     else if (format === "json") t = parseJSON(text);
     else if (format === "tsv") t = parseDelimited(text, "\t", opt);
     else t = parseDelimited(text, "", opt);
+    return finish(t, format, opt);
+  }
+
+  /**
+   * 解析前の行の配列(Excel のシートなど)から表を作る。行番号・列名の指定は CSV と同じ。
+   * @param {Array<Array>} grid 各行はセルの値(文字列・数値・真偽値・null)の配列
+   * @param {{format?: string, hasHeader?: boolean, headerRow?: number, dataRow?: number, columnNames?: string[]}} opt
+   */
+  function parseRows(grid, opt) {
+    opt = opt || {};
+    // 空のセルで行の長さがばらつくので、列数の警告は出さない
+    var t = gridToTable(grid, opt).table;
+    return finish(t, opt.format || "xlsx", opt);
+  }
+
+  /** 列名の付け替えと形式の記録(各形式で共通) */
+  function finish(t, format, opt) {
     t.sourceColumns = t.columns.slice();
     if (opt.columnNames) {
       t.columns = uniqueHeaders(t.columns.map(function (c, i) {
@@ -364,6 +394,7 @@
     detectFormat: detectFormat,
     flatten: flatten,
     parse: parse,
+    parseRows: parseRows,
     uniqueHeaders: uniqueHeaders,
     detectHeaderRow: detectHeaderRow,
   };
