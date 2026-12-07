@@ -676,7 +676,10 @@
         .forEach(function (c) { state.yChecked.add(c.name); });
     }
 
-    mountSelect("agg", Object.keys(T.AGG_LABEL).map(function (k) { return [k, T.AGG_LABEL[k]]; }), isNewFile ? "none" : $("agg") && $("agg").value || "none")
+    var aggOpts = Object.keys(T.AGG_LABEL).map(function (k) { return [k, T.AGG_LABEL[k]]; });
+    mountSelect("agg", aggOpts, isNewFile ? "none" : $("agg") && $("agg").value || "none", { "aria-describedby": "agg-help" })
+      .addEventListener("change", onSettingsChange);
+    mountSelect("agg-right", aggOpts, isNewFile ? "none" : $("agg-right") && $("agg-right").value || "none", { "aria-describedby": "right-type-help agg-help" })
       .addEventListener("change", onSettingsChange);
 
     mountSelect("legend-pos", [["top", "上"], ["bottom", "下"], ["right", "右"], ["none", "表示しない"]], "top")
@@ -732,7 +735,7 @@
 
     // 同じ X の値が複数行にある(地域別の月次表など)なら既定の集計を「合計」に
     if (x && !keepOptions && (x.type === "datetime" || x.type === "number")) {
-      $("agg").value = hasDuplicates(xm.values) ? "sum" : "none";
+      $("agg").value = $("agg-right").value = hasDuplicates(xm.values) ? "sum" : "none";
     }
 
     // 系列分割
@@ -783,7 +786,9 @@
 
   function onBucketChange() {
     // 時間の単位を選んだのに集計が「なし」なら平均にする
-    if ($("bucket").value !== "raw" && $("agg").value === "none") $("agg").value = "avg";
+    ["agg", "agg-right"].forEach(function (id) {
+      if ($("bucket").value !== "raw" && $(id).value === "none") $(id).value = "avg";
+    });
     onSettingsChange();
   }
 
@@ -1055,12 +1060,13 @@
     });
     var chartType = (document.querySelector('input[name="chartType"]:checked') || {}).value || "line";
     var agg = $("agg").value;
-    var usesRight = agg !== "count" && ys.some(function (y) { return y.right; });
-    var mixable = chartType !== "pie" && chartType !== "scatter";
+    var usesRight = chartType !== "pie" && ys.some(function (y) { return y.right; });
+    var mixable = chartType !== "scatter";
     return {
       chartType: chartType,
       chartTypeRight: usesRight && mixable ? $("chart-type-right").value : null,
       usesRight: usesRight,
+      aggRight: usesRight ? $("agg-right").value : null,
       x: x,
       ys: ys,
       split: $("split-col").value || null,
@@ -1172,7 +1178,7 @@
     // メタ情報・注意書き
     var meta = "対象 " + res.rowsUsed.toLocaleString("ja-JP") + " / " + res.rowsTotal.toLocaleString("ja-JP") + " 行";
     if (res.xGran) meta += "・" + D.GRAN_LABEL[res.xGran] + "単位";
-    if (res.agg !== "none") meta += "・" + T.AGG_LABEL[res.agg];
+    meta += aggText(res);
     if (res.pointCount > 4000 && (cfg.chartType === "line" || cfg.chartType === "area")) meta += "・点が多いため間引いて描画";
     $("chart-meta").textContent = meta;
 
@@ -1195,6 +1201,7 @@
   function syncDependentFields(cfg) {
     var pie = cfg.chartType === "pie";
     $("right-type-field").hidden = !cfg.chartTypeRight;
+    $("agg-label").textContent = cfg.chartTypeRight ? "集計(左軸)" : "集計";
     $("axis-title-fields").hidden = pie;
     $("y2-title-field").hidden = pie || !cfg.usesRight;
     // 使えないグラフでは押せなくする(チェックは残し、種類を戻せば効く)
@@ -1204,11 +1211,25 @@
     $("show-trend").disabled = pie;
   }
 
+  /** 集計の表示(左右で違えば軸ごとに書く)。集計なしの軸は書かない */
+  function aggText(res) {
+    var l = res.agg, r = res.aggRight;
+    if (l && r && l !== r) {
+      return ["左軸", "右軸"].map(function (side, i) {
+        var a = i ? r : l;
+        return "・" + side + " " + (a === "none" ? "集計なし" : T.AGG_LABEL[a]);
+      }).join("");
+    }
+    var a = l || r;
+    return a && a !== "none" ? "・" + T.AGG_LABEL[a] : "";
+  }
+
   function describe(res, cfg, an) {
     function label(list, v) { return list.filter(function (t) { return t[0] === v; })[0][1]; }
     var title = cfg.labels.title.trim();
     var s = (title ? title + "。" : "") + label(CHART_TYPES, cfg.chartType) + "グラフ";
     if (cfg.chartTypeRight) s += "(右軸は" + label(RIGHT_TYPES, cfg.chartTypeRight) + ")";
+    s += aggText(res).replace(/・/g, "、").replace(/^、/, "。集計: ");
     s += "。横軸: " + res.xName + "。";
     s += res.series.map(function (x) {
       return x.label + "(最小 " + V.fmtNum(x.summary.min) + "、最大 " + V.fmtNum(x.summary.max) + "、平均 " + V.fmtNum(x.summary.avg) + ")";

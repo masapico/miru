@@ -310,3 +310,65 @@ test("絞り込み: 複数の条件(AND)・数値の範囲・空の値", () => {
   assert.equal(none.rowsFiltered, 0);
   assert.equal(T.compileFilters(ctx, []), null);
 });
+
+test("左右の軸で集計を変える(cfg.aggRight)・件数の軸", () => {
+  const csv = "月,地域,売上,単価\n2026-04,東京,10,3\n2026-04,大阪,5,4\n2026-04,東京,20,5\n2026-05,東京,12,2\n2026-05,名古屋,7,6\n";
+  const { ctx } = load(csv, "a.csv");
+  const base = { chartType: "bar", chartTypeRight: "line", x: "月", bucket: "raw", display };
+  const yv = (s) => s.data.map((p) => (p && typeof p === "object" ? p.y : p));
+  const ys = [{ name: "売上", color: 0 }, { name: "単価", right: true, color: 1 }];
+
+  // 左 件数 + 右 平均: 左軸の Y 列(売上)は使わない
+  const a = T.build(ctx, Object.assign({}, base, { ys, agg: "count", aggRight: "avg" }));
+  assert.deepEqual(a.series.map((s) => [s.label, s.axis, s.agg]), [["件数", "y", "count"], ["単価", "y2", "avg"]]);
+  assert.deepEqual(yv(a.series[0]), [3, 2]);
+  assert.deepEqual(yv(a.series[1]), [4, 4]);
+  assert.equal(a.agg, "count");
+  assert.equal(a.aggRight, "avg");
+  assert.ok(a.notes.some((n) => n.includes("左軸は件数のため、「売上」")));
+  assert.notEqual(a.series[0].colorIndex, a.series[1].colorIndex);
+
+  // 左 合計 + 右 件数(右軸の Y 列だけ)
+  const b = T.build(ctx, Object.assign({}, base, { ys: [{ name: "売上", color: 0 }], agg: "sum", aggRight: "count" }));
+  assert.deepEqual(b.series.map((s) => s.label), ["売上"]);
+  assert.equal(b.aggRight, null);
+  const b2 = T.build(ctx, Object.assign({}, base, { ys, agg: "sum", aggRight: "count" }));
+  assert.deepEqual(b2.series.map((s) => [s.label, s.axis]), [["売上", "y"], ["件数", "y2"]]);
+  assert.deepEqual(yv(b2.series[0]), [35, 19]);
+  assert.deepEqual(yv(b2.series[1]), [3, 2]);
+  assert.ok(b2.notes.some((n) => n.includes("右軸は件数のため、「単価」")));
+
+  // aggRight を省いた件数は従来どおり件数 1 つ(右軸の Y 列についての注記は出さない)
+  const c = T.build(ctx, Object.assign({}, base, { ys, agg: "count" }));
+  assert.deepEqual(c.series.map((s) => [s.label, s.axis]), [["件数", "y"]]);
+  assert.ok(!c.notes.some((n) => n.includes("右軸は件数")));
+  // 左右とも件数でも 1 つ
+  const c2 = T.build(ctx, Object.assign({}, base, { ys, agg: "count", aggRight: "count" }));
+  assert.equal(c2.series.length, 1);
+
+  // 系列分割 + 左 件数 + 右 合計
+  const d = T.build(ctx, Object.assign({}, base, { ys, split: "地域", agg: "count", aggRight: "sum" }));
+  const tokyo = d.series.filter((s) => s.label.startsWith("東京"));
+  assert.deepEqual(tokyo.map((s) => s.label), ["東京 - 件数", "東京 - 単価"]);
+  assert.deepEqual(tokyo.map(yv), [[2, 1], [8, 2]]);
+
+  // 集計なしの自動合計は、集計なしの軸だけ
+  const e = T.build(ctx, Object.assign({}, base, { x: "地域", ys, agg: "none", aggRight: "max" }));
+  assert.deepEqual(e.labels, ["東京", "大阪", "名古屋"]);
+  assert.deepEqual(e.series.map((s) => s.agg), ["sum", "max"]);
+  assert.deepEqual(e.series.map(yv), [[42, 5, 7], [5, 4, 6]]);
+
+  // 散布図は件数を使わず、Y 列をそのまま描く
+  const f = T.build(ctx, Object.assign({}, base, { chartType: "scatter", x: "単価", ys: [{ name: "売上" }], agg: "count" }));
+  assert.deepEqual(f.series.map((s) => [s.label, s.agg]), [["売上", "none"]]);
+  assert.equal(f.series[0].data.length, 5);
+});
+
+test("時間軸で集計なしの軸と集計ありの軸が混ざる", () => {
+  const csv = "時刻,値\n2026-04-01 10:00,1\n2026-04-01 10:00,2\n2026-04-01 11:00,3\n";
+  const { ctx } = load(csv, "t.csv");
+  const r = T.build(ctx, { chartType: "line", x: "時刻", ys: [{ name: "値" }, { name: "値", right: true }], agg: "none", aggRight: "count", bucket: "raw", display });
+  assert.equal(r.xKind, "time");
+  assert.deepEqual(r.series.map((s) => s.data.map((p) => p.y)), [[1, 2, 3], [2, 1]]);
+  assert.equal(r.sharedX, false);
+});

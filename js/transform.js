@@ -49,7 +49,7 @@
 
   /**
    * @param ctx  {cols: {name: colDef}, mat: {name: materialized}, rowCount}
-   * @param cfg  {chartType, chartTypeRight, x, ys:[{name, right, color}], split, agg, bucket, from, to,
+   * @param cfg  {chartType, chartTypeRight, x, ys:[{name, right, color}], split, agg, aggRight, bucket, from, to,
    *              filters:[{col, kind:"values", values:[]} | {col, kind:"range", min, max}],
    *              display:{tz, calendar, fyStart}, colors:{colorKey: "#rrggbb"}}
    */
@@ -60,18 +60,47 @@
     var xm = ctx.mat[cfg.x];
     if (!xcol || !xm) return { error: "X 軸の列を選択してください" };
 
-    var agg = cfg.agg || "none";
+    // 集計は軸ごと(右軸の指定がなければ左と同じ)
+    var aggL = cfg.agg || "none";
+    var aggR = cfg.aggRight || aggL;
     var chartType = cfg.chartType || "line";
-    var ys = (cfg.ys || []).filter(function (y) { return ctx.mat[y.name]; });
-    if (agg !== "count" && !ys.length) return { error: "Y 軸に表示する数値列を 1 つ以上選択してください" };
-    if (agg === "count") ys = [{ name: null, label: "件数", right: false, color: 0 }];
+    var colYs = (cfg.ys || []).filter(function (y) { return ctx.mat[y.name]; });
 
     var isPie = chartType === "pie";
     var isScatter = chartType === "scatter";
-    if (isScatter && agg !== "none") {
+    if (isScatter && (aggL !== "none" || (aggR !== "none" && colYs.some(function (y) { return y.right; })))) {
       notes.push("散布図では集計を行わず、すべての点を表示します。");
-      agg = "none";
     }
+    if (isScatter) aggL = aggR = "none";
+
+    // 系列にする Y(件数の軸は件数 1 つ。その軸の Y 列は使わない)
+    var ys = [];
+    function countY(right) {
+      var used = new Set(colYs.map(function (y) { return y.color; }));
+      var c = 0;
+      while (used.has(c) && c < MAX_SERIES - 1) c++;
+      return { name: null, right: right, color: c, agg: "count" };
+    }
+    function dropped(list, side) {
+      if (list.length) {
+        notes.push(side + "は件数のため、" + list.map(function (y) { return "「" + y.name + "」"; }).join("") + "は表示していません。");
+      }
+    }
+    if (isPie) {
+      if (aggL === "count") ys = [countY(false)];
+      else ys = colYs.map(function (y) { return Object.assign({}, y, { agg: aggL }); });
+    } else {
+      var leftYs = colYs.filter(function (y) { return !y.right; });
+      var rightYs = colYs.filter(function (y) { return y.right; });
+      if (aggL === "count") { ys.push(countY(false)); dropped(leftYs, "左軸"); }
+      else leftYs.forEach(function (y) { ys.push(Object.assign({}, y, { agg: aggL })); });
+      if (aggR === "count") {
+        // 右軸は Y 列のどれかを右軸にしたときだけ使う
+        if (aggL !== "count" && rightYs.length) ys.push(countY(true));
+        if (aggL !== "count" || cfg.aggRight) dropped(rightYs, "右軸");
+      } else rightYs.forEach(function (y) { ys.push(Object.assign({}, y, { agg: aggR })); });
+    }
+    if (!ys.length) return { error: "Y 軸に表示する数値列を 1 つ以上選択してください" };
 
     /* --- X の種類 --- */
     var xType = xcol.type;
@@ -150,6 +179,7 @@
           group: g,
           yName: y.name,
           axis: y.right ? "y2" : "y",
+          agg: y.agg,
           colorIndex: g !== null ? (ys.length > 1 ? series.length : groups.colorOf(g)) : (y.color != null ? y.color : k),
           colorKey: g === null ? colorKey("y", y.name) : ys.length > 1 ? colorKey("s", g, y.name) : colorKey("g", cfg.split, g),
           values: y.name === null ? null : ctx.mat[y.name].values,
@@ -172,9 +202,8 @@
       return x;
     }
 
-    var effAgg = agg;
-    // カテゴリ軸で集計なしの場合、同じ X に複数行あれば合計する
-    if ((xKind === "category" || xKind === "period") && agg === "none") {
+    // カテゴリ軸で集計なしの場合、同じ X に複数行あれば合計する(集計なしの軸だけ)
+    if ((xKind === "category" || xKind === "period") && series.some(function (s) { return s.agg === "none"; })) {
       var seen = new Set();
       var dup = false;
       for (var d = 0; d < idx.length && !dup; d++) {
@@ -183,9 +212,13 @@
         seen.add(kk);
       }
       if (dup) {
-        effAgg = "sum";
+        series.forEach(function (s) { if (s.agg === "none") s.agg = "sum"; });
         notes.push("同じ X の値を持つ行が複数あるため、合計して表示しています(「集計」で変更できます)。");
       }
+    }
+    function axisAgg(axis) {
+      for (var k = 0; k < series.length; k++) if (series[k].axis === axis) return series[k].agg;
+      return null;
     }
 
     var out = {
@@ -193,7 +226,8 @@
       xType: xType,
       xGran: xGran,
       xName: cfg.x,
-      agg: effAgg,
+      agg: axisAgg("y"),
+      aggRight: axisAgg("y2"),
       rowsUsed: idx.length,
       rowsTotal: n,
       excludedX: excludedX,
@@ -205,8 +239,13 @@
       series: [],
     };
 
+    // 時間軸・数値軸で集計なしの系列は元の点のまま、それ以外は X の値ごとに集計する
+    var rawSeries = xKind === "time" || xKind === "linear"
+      ? series.filter(function (s) { return s.agg === "none"; }) : [];
+    var aggSeries = series.filter(function (s) { return rawSeries.indexOf(s) < 0; });
+
     /* --- 集計なし(時間軸・数値軸) --- */
-    if (effAgg === "none" && (xKind === "time" || xKind === "linear")) {
+    if (rawSeries.length) {
       var sorted = idx.slice().sort(function (a, b) { return xv[a] - xv[b]; });
       if (!groupOf && !isScatter) {
         for (var q = 1; q < sorted.length; q++) {
@@ -218,29 +257,32 @@
       }
       if (!groupOf) {
         out.sharedX = true;
-        series.forEach(function (s) {
+        rawSeries.forEach(function (s) {
           s.data = sorted.map(function (i) { return { x: xv[i], y: s.values[i] }; });
         });
       } else {
-        series.forEach(function (s) { s.data = []; });
+        rawSeries.forEach(function (s) { s.data = []; });
         sorted.forEach(function (i) {
           var ss = seriesOfGroup[groupOf(i)];
           if (!ss) return;
           ss.forEach(function (s) {
+            if (rawSeries.indexOf(s) < 0) return;
             var y = s.values[i];
             if (y !== null && y !== undefined) s.data.push({ x: xv[i], y: y });
           });
         });
       }
-      finish(out, series);
-      return out;
+      if (!aggSeries.length) {
+        finish(out, series);
+        return out;
+      }
     }
 
     /* --- 集計あり、またはカテゴリ軸 --- */
     var keyOrder = [];
     var keySeen = new Map();
     var cells = new Map(); // series.id → Map(key → acc)
-    series.forEach(function (s) { cells.set(s.id, new Map()); });
+    aggSeries.forEach(function (s) { cells.set(s.id, new Map()); });
     idx.forEach(function (i) {
       var key = keyOf(i);
       if (!keySeen.has(key)) { keySeen.set(key, keyOrder.length); keyOrder.push(key); }
@@ -248,6 +290,7 @@
       if (!ss) return;
       ss.forEach(function (s) {
         var m = cells.get(s.id);
+        if (!m) return;
         var a = m.get(key);
         if (!a) { a = acc(); m.set(key, a); }
         push(a, s.values ? s.values[i] : 1);
@@ -263,26 +306,27 @@
     }
 
     if (xKind === "time" || xKind === "linear") {
-      series.forEach(function (s) {
+      aggSeries.forEach(function (s) {
         var m = cells.get(s.id);
         s.data = [];
         keyOrder.forEach(function (k) {
           var a = m.get(k);
-          if (a) s.data.push({ x: k, y: result(a, effAgg) });
+          if (a) s.data.push({ x: k, y: result(a, s.agg) });
         });
       });
-      out.sharedX = !groupOf;
+      // 元の点と集計した点が混ざると、系列ごとに X の並びが違う
+      out.sharedX = !groupOf && !rawSeries.length;
     } else {
       out.keys = keyOrder;
       out.labels = keyOrder.map(function (k) {
         if (xKind === "period") return VizDate.format(k, xGran, display);
         return String(k);
       });
-      series.forEach(function (s) {
+      aggSeries.forEach(function (s) {
         var m = cells.get(s.id);
         s.data = keyOrder.map(function (k) {
           var a = m.get(k);
-          return a ? result(a, effAgg) : null;
+          return a ? result(a, s.agg) : null;
         });
       });
       out.sharedX = true;
@@ -360,6 +404,7 @@
         colorKey: s.colorKey,
         color: s.color,
         yName: s.yName,
+        agg: s.agg,
         data: s.data,
         summary: {
           count: count,

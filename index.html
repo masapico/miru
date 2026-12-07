@@ -265,10 +265,18 @@
           <div class="dads-form-control-label__field app-y-list" id="y-list"></div>
         </fieldset>
 
-        <div class="dads-form-control-label" data-size="sm" id="right-type-field" hidden>
-          <label class="dads-form-control-label__label" for="chart-type-right">右軸のグラフの種類</label>
-          <p id="right-type-help" class="dads-form-control-label__support-text">左軸は上の「グラフの種類」で描きます</p>
-          <div class="dads-form-control-label__field" data-select="chart-type-right"></div>
+        <div id="right-type-field" hidden>
+          <div class="app-field-pair">
+            <div class="dads-form-control-label" data-size="sm">
+              <label class="dads-form-control-label__label" for="chart-type-right">右軸のグラフの種類</label>
+              <div class="dads-form-control-label__field" data-select="chart-type-right"></div>
+            </div>
+            <div class="dads-form-control-label" data-size="sm">
+              <label class="dads-form-control-label__label" for="agg-right">右軸の集計</label>
+              <div class="dads-form-control-label__field" data-select="agg-right"></div>
+            </div>
+          </div>
+          <p id="right-type-help" class="app-text-muted app-field-note">左軸は上の「グラフの種類」と、下の「集計(左軸)」で描きます</p>
         </div>
 
         <div class="dads-form-control-label" data-size="sm">
@@ -279,7 +287,7 @@
 
         <div class="app-field-pair">
           <div class="dads-form-control-label" data-size="sm">
-            <label class="dads-form-control-label__label" for="agg">集計</label>
+            <label class="dads-form-control-label__label" for="agg" id="agg-label">集計</label>
             <div class="dads-form-control-label__field" data-select="agg"></div>
           </div>
           <div class="dads-form-control-label" data-size="sm" id="bucket-field" hidden>
@@ -287,6 +295,7 @@
             <div class="dads-form-control-label__field" data-select="bucket"></div>
           </div>
         </div>
+        <p id="agg-help" class="app-text-muted app-field-note">「件数」は行数を数えます(その軸の Y 列は使いません)</p>
 
         <details class="dads-accordion app-accordion-compact" id="filter-acc">
           <summary class="dads-accordion__summary">

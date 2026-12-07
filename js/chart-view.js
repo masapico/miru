@@ -479,9 +479,11 @@
   /** 軸名の自動値(入力欄が空のときに使い、placeholder にも表示する) */
   function autoAxisTitles(res, o) {
     function yName(id) {
-      var names = Array.from(new Set(res.series.filter(function (s) { return s.axis === id; }).map(function (s) { return s.yName; })));
+      var onAxis = res.series.filter(function (s) { return s.axis === id; });
+      var names = Array.from(new Set(onAxis.map(function (s) { return s.yName; })));
       var title = names.length === 1 ? (names[0] === null ? "件数" : names[0]) : "";
-      if (title && res.agg && res.agg !== "none" && res.agg !== "count") title += "(" + window.VizTransform.AGG_LABEL[res.agg] + ")";
+      var agg = onAxis.length ? onAxis[0].agg : null; // 集計は軸ごとに共通
+      if (title && agg && agg !== "none" && agg !== "count") title += "(" + window.VizTransform.AGG_LABEL[agg] + ")";
       return title;
     }
     return {

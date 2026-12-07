@@ -35,7 +35,7 @@ node --test tests/*.test.js
 ## 注意点
 
 - **SVG 保存**: `chart-view.js` の `exportSVG` は、canvas2svg のモックのコンテキストに画面と同じ設定で Chart.js を描かせている。canvas2svg に足りないところを `shimSvgContext` で補っている(`setLineDash` などの API、`clip()` でパスが空になる不具合、折れ線の `Path2D` を描画中だけ記録用のクラスに差し替える処理)。Chart.js や canvas2svg を更新したら、SVG の出力(折れ線・目盛・欠測区間の切れ目)を確かめる。
-- **左右の軸の種類**: 右軸の種類は `cfg.chartTypeRight`。混合グラフ(データセットごとの `type`)で描いている。棒の軸は常に 0 から始める。
+- **左右の軸の種類・集計**: 右軸の種類は `cfg.chartTypeRight`。混合グラフ(データセットごとの `type`)で描いている。棒の軸は常に 0 から始める。集計は軸ごとで、左は `cfg.agg`、右は `cfg.aggRight`(省略時は左と同じ)。`transform.js` は系列ごとに `agg` を持ち、「件数」の軸は件数 1 系列にしてその軸の Y 列を捨てる(左右とも件数なら左に 1 つ)。時間・数値軸で集計なしと集計ありが混ざると `sharedX = false`。
 - **タイトル・注記・出典**: グラフの中に描くので PNG / SVG にも入る。注記・出典はプラグイン `vizFooter`(レイアウトボックス)で描いている。
 - **グラフ上のコメント**: `state.annotations`(`{id, x, y, axis, text, dx, dy}`)を `cfg.annotations` で渡し、プラグイン `vizNotes` が描く。x・y はデータの値(カテゴリ軸の x はラベル文字列)、`dx`・`dy` は吹き出しまでのピクセル。文字の入力やドラッグでは集計をやり直さず、`refreshNotes()` でプラグインの設定と `state.lastCfg`(SVG 保存用)だけを差し替える。
 - **分析(四象限・相関係数・回帰直線)**: `cfg.analysis`(`{quadrant, correlation, regression}`)を `buildConfig` が `VizAnalysis.analyze` に渡し、プラグイン `vizAnalysis` が描く。データセットは足さない(凡例・ツールチップ・表示項目の色・コメントのスナップ・CSV 出力に影響させないため)。計算は描画中のデータ(`res.series[].data`)で、カテゴリ・期間軸の X は項目の番号。四象限・相関係数は散布図だけ、回帰直線は文字列カテゴリの X と積み上げ棒では描かない。破線は `shimSvgContext` が SVG の `stroke-dasharray` にしている。

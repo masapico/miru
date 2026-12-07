@@ -507,6 +507,13 @@ code {
   align-items: start;
 }
 
+/* 欄の組の下に添える補足(DADS の補助テキストは欄ごとなので、組全体の説明に使う) */
+.app-field-note {
+  margin: 4px 0 0;
+  font-size: calc(14 / 16 * 1rem);
+  line-height: 1.5;
+}
+
 .app-inline-buttons {
   display: flex;
   flex-wrap: wrap;
