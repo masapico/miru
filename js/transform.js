@@ -4,10 +4,14 @@
  * ブラウザでは window.VizTransform、Node では module.exports。
  */
 (function (root, factory) {
-  var api = factory(root.VizDate || (typeof require === "function" ? require("./datetime.js") : null));
+  var node = typeof require === "function";
+  var api = factory(
+    root.VizDate || (node ? require("./datetime.js") : null),
+    root.VizHistogram || (node ? require("./histogram.js") : null)
+  );
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.VizTransform = api;
-})(typeof self !== "undefined" ? self : this, function (VizDate) {
+})(typeof self !== "undefined" ? self : this, function (VizDate, VizHistogram) {
   "use strict";
 
   var MAX_SERIES = 8; // 色を循環させない上限。超える分は「その他」にまとめる
@@ -51,7 +55,9 @@
    * @param ctx  {cols: {name: colDef}, mat: {name: materialized}, rowCount}
    * @param cfg  {chartType, chartTypeRight, x, ys:[{name, right, color}], split, agg, aggRight, bucket, from, to,
    *              filters:[{col, kind:"values", values:[]} | {col, kind:"range", min, max}],
-   *              display:{tz, calendar, fyStart}, colors:{colorKey: "#rrggbb"}}
+   *              display:{tz, calendar, fyStart}, colors:{colorKey: "#rrggbb"},
+   *              rangeCol: 期間(from / to)を当てる列(省略時は x),
+   *              histogram:{rule, count, width, start, yMode:"count"|"percent", cumulative}}
    */
   function build(ctx, cfg) {
     var notes = [];
@@ -59,6 +65,7 @@
     var xcol = ctx.cols[cfg.x];
     var xm = ctx.mat[cfg.x];
     if (!xcol || !xm) return { error: "X 軸の列を選択してください" };
+    if (cfg.chartType === "histogram") return buildHistogram(ctx, cfg, xcol, xm);
 
     // 集計は軸ごと(右軸の指定がなければ左と同じ)
     var aggL = cfg.agg || "none";
@@ -116,48 +123,20 @@
 
     /* --- 行の絞り込み --- */
     var n = ctx.rowCount;
-    var match = compileFilters(ctx, cfg.filters);
-    var useRange = xType === "datetime" && (cfg.from != null || cfg.to != null);
-    var idx = [];
-    var rowsFiltered = 0;
     var xv = xm.values;
-    for (var i = 0; i < n; i++) {
-      var x = xv[i];
-      if (x === null || x === undefined) continue;
-      if (useRange && ((cfg.from != null && x < cfg.from) || (cfg.to != null && x > cfg.to))) continue;
-      if (match && !match(i)) { rowsFiltered++; continue; }
-      idx.push(i);
-    }
-    var excludedX = n - xv.filter(function (v) { return v !== null && v !== undefined; }).length;
+    var fr = filterRows(ctx, cfg, xm);
+    var idx = fr.idx;
+    var rowsFiltered = fr.rowsFiltered;
+    var excludedX = fr.excludedX;
 
     /* --- 系列分割 --- */
     var groups = [null];
     var groupOf = null;
     var sm = cfg.split && ctx.mat[cfg.split] ? ctx.mat[cfg.split] : null;
     if (sm && !isPie) {
-      var cats = (sm.categories || []).map(function (c) { return c.value; });
-      if (sm.values.some(function (v) { return v === null; })) cats.push(EMPTY_LABEL);
-      var maxGroups = Math.max(1, Math.floor(MAX_SERIES / ys.length));
-      var present = new Set();
-      idx.forEach(function (i) { present.add(sm.values[i] === null ? EMPTY_LABEL : String(sm.values[i])); });
-      var visible = cats.filter(function (c) { return present.has(c); });
-      var keep = visible.length > maxGroups ? visible.slice(0, maxGroups - 1) : visible;
-      var keepSet = new Set(keep);
-      groups = keep.slice();
-      if (visible.length > keep.length) {
-        groups.push(OTHER_LABEL);
-        notes.push("系列が多いため、上位 " + keep.length + " 件以外を「" + OTHER_LABEL + "」にまとめました。");
-      }
-      // 色は全データでの出現頻度順に固定(絞り込みで色が変わらないように)
-      var colorOfGroup = {};
-      cats.forEach(function (c, k) { colorOfGroup[c] = k; });
-      groupOf = function (i) {
-        var g = sm.values[i] === null ? EMPTY_LABEL : String(sm.values[i]);
-        return keepSet.has(g) ? g : OTHER_LABEL;
-      };
-      groups.colorOf = function (g) {
-        return g === OTHER_LABEL ? MAX_SERIES - 1 : Math.min(colorOfGroup[g], MAX_SERIES - 2);
-      };
+      var gr = makeGroups(sm, idx, Math.max(1, Math.floor(MAX_SERIES / ys.length)), notes);
+      groups = gr.groups;
+      groupOf = gr.groupOf;
     } else if (sm && isPie) {
       notes.push("円グラフでは系列分割は使用しません。");
     }
@@ -336,6 +315,186 @@
   }
 
   /**
+   * 行の絞り込み。X が空の行、期間(cfg.from / to。rangeCol の列が日時のとき)の外の行、
+   * 絞り込みの条件に当てはまらない行を除く。{idx, rowsFiltered, excludedX}
+   */
+  function filterRows(ctx, cfg, xm) {
+    var n = ctx.rowCount;
+    var match = compileFilters(ctx, cfg.filters);
+    var rcol = ctx.cols[cfg.rangeCol || cfg.x];
+    var rv = rcol && rcol.type === "datetime" && (cfg.from != null || cfg.to != null) ? ctx.mat[rcol.name].values : null;
+    var idx = [];
+    var rowsFiltered = 0;
+    var excludedX = 0;
+    var xv = xm.values;
+    for (var i = 0; i < n; i++) {
+      var x = xv[i];
+      if (x === null || x === undefined) { excludedX++; continue; }
+      if (rv) {
+        var t = rv[i];
+        if (t === null || t === undefined || (cfg.from != null && t < cfg.from) || (cfg.to != null && t > cfg.to)) continue;
+      }
+      if (match && !match(i)) { rowsFiltered++; continue; }
+      idx.push(i);
+    }
+    return { idx: idx, rowsFiltered: rowsFiltered, excludedX: excludedX };
+  }
+
+  /**
+   * 系列分割のグループ。多すぎる分は「その他」にまとめる。
+   * @return {groups: [値…](groups.colorOf(g) で色番号), groupOf(i)}
+   */
+  function makeGroups(sm, idx, maxGroups, notes) {
+    var cats = (sm.categories || []).map(function (c) { return c.value; });
+    if (sm.values.some(function (v) { return v === null; })) cats.push(EMPTY_LABEL);
+    var present = new Set();
+    idx.forEach(function (i) { present.add(sm.values[i] === null ? EMPTY_LABEL : String(sm.values[i])); });
+    var visible = cats.filter(function (c) { return present.has(c); });
+    var keep = visible.length > maxGroups ? visible.slice(0, maxGroups - 1) : visible;
+    var keepSet = new Set(keep);
+    var groups = keep.slice();
+    if (visible.length > keep.length) {
+      groups.push(OTHER_LABEL);
+      notes.push("系列が多いため、上位 " + keep.length + " 件以外を「" + OTHER_LABEL + "」にまとめました。");
+    }
+    // 色は全データでの出現頻度順に固定(絞り込みで色が変わらないように)
+    var colorOfGroup = {};
+    cats.forEach(function (c, k) { colorOfGroup[c] = k; });
+    groups.colorOf = function (g) {
+      return g === OTHER_LABEL ? MAX_SERIES - 1 : Math.min(colorOfGroup[g], MAX_SERIES - 2);
+    };
+    return {
+      groups: groups,
+      groupOf: function (i) {
+        var g = sm.values[i] === null ? EMPTY_LABEL : String(sm.values[i]);
+        return keepSet.has(g) ? g : OTHER_LABEL;
+      },
+    };
+  }
+
+  /**
+   * ヒストグラム(X の数値列の度数分布)。階級は全グループ共通。
+   * 系列は度数(role "freq"、左軸)と、cumulative なら累積相対度数(role "cumulative"、右軸)。
+   */
+  function buildHistogram(ctx, cfg, xcol, xm) {
+    var notes = [];
+    if (xcol.type === "datetime") {
+      return { error: "日時の列の分布は、グラフの種類を「棒」にして集計を「件数」にすると見られます。ヒストグラムには数値の列を選んでください" };
+    }
+    if (xcol.type !== "number") return { error: "ヒストグラムには数値の列を選んでください" };
+    var ho = cfg.histogram || {};
+    var percent = ho.yMode === "percent";
+    var fr = filterRows(ctx, cfg, xm);
+    var idx = fr.idx;
+    var xv = xm.values;
+
+    var groups = [null];
+    var groupOf = null;
+    var sm = cfg.split && cfg.split !== cfg.x && ctx.mat[cfg.split] ? ctx.mat[cfg.split] : null;
+    if (sm) {
+      var gr = makeGroups(sm, idx, MAX_SERIES, notes);
+      groups = gr.groups;
+      groupOf = gr.groupOf;
+    }
+    var valuesOf = new Map();
+    groups.forEach(function (g) { valuesOf.set(g, []); });
+    var all = [];
+    idx.forEach(function (i) {
+      var v = xv[i];
+      all.push(v);
+      var arr = valuesOf.get(groupOf ? groupOf(i) : null);
+      if (arr) arr.push(v);
+    });
+    function asc(a, b) { return a - b; }
+    all.sort(asc);
+    var hist = VizHistogram.makeBins(all, { rule: ho.rule, count: ho.count, width: ho.width, start: ho.start });
+    if (hist.capped) notes.push("階級が多すぎるため、" + VizHistogram.MAX_BINS + " 階級以内になるよう階級幅を広げました。");
+    if (hist.below) notes.push("階級の始点より小さい " + hist.below.toLocaleString("ja-JP") + " 行は除外しています。");
+    if (groupOf && !percent && groups.length > 1) {
+      notes.push("グループの件数が違うときは、縦軸を「相対度数」にすると分布の形を比べやすくなります。");
+    }
+
+    var colors = cfg.colors || {};
+    var series = [];
+    var hgroups = [];
+    groups.forEach(function (g) {
+      var vals = valuesOf.get(g).sort(asc);
+      var counts = VizHistogram.countBins(hist, vals);
+      var total = counts.reduce(function (a, b) { return a + b; }, 0);
+      var st = VizHistogram.stats(hist.below ? vals.filter(function (v) { return v >= hist.start; }) : vals);
+      var base = {
+        group: g,
+        yName: cfg.x,
+        agg: null,
+        colorIndex: g === null ? (ho.color != null ? ho.color : 0) : groups.colorOf(g),
+        colorKey: g === null ? colorKey("y", cfg.x) : colorKey("g", cfg.split, g),
+      };
+      base.color = colors[base.colorKey] || null;
+      series.push(Object.assign({}, base, {
+        id: (g === null ? "" : g + "\u0000") + "#freq",
+        label: g === null ? cfg.x : g,
+        axis: "y",
+        role: "freq",
+        data: hist.bins.map(function (b, k) {
+          return { x: b.mid, y: percent ? (total ? (counts[k] / total) * 100 : 0) : counts[k] };
+        }),
+      }));
+      hgroups.push({ label: g === null ? cfg.x : g, group: g, colorKey: base.colorKey, counts: counts, total: total, stats: st });
+    });
+    if (ho.cumulative) {
+      hgroups.forEach(function (hg, gi) {
+        var s = series[gi];
+        var cum = 0;
+        var data = [{ x: hist.start, y: 0 }];
+        hist.bins.forEach(function (b, k) {
+          cum += hg.counts[k];
+          data.push({ x: b.hi, y: hg.total ? (cum / hg.total) * 100 : 0 });
+        });
+        series.push(Object.assign({}, s, {
+          id: s.id + "\u0000#cum",
+          label: hg.group === null ? "累積相対度数" : hg.group + "(累積)",
+          axis: "y2",
+          role: "cumulative",
+          data: data,
+        }));
+      });
+    }
+
+    var counted = hgroups.reduce(function (a, g) { return a + g.total; }, 0);
+    var out = {
+      xKind: "linear",
+      xType: "number",
+      xGran: null,
+      xName: cfg.x,
+      agg: null,
+      aggRight: null,
+      rowsUsed: counted,
+      rowsTotal: ctx.rowCount,
+      excludedX: fr.excludedX,
+      rowsFiltered: fr.rowsFiltered,
+      notes: notes,
+      sharedX: false,
+      labels: null,
+      keys: null,
+      series: [],
+      histogram: {
+        bins: hist.bins,
+        start: hist.start,
+        width: hist.width,
+        rule: hist.rule,
+        ruleUsed: hist.ruleUsed,
+        discrete: hist.discrete,
+        yMode: percent ? "percent" : "count",
+        cumulative: !!ho.cumulative,
+        groups: hgroups,
+        total: VizHistogram.stats(all.slice(hist.below)),
+      },
+    };
+    finish(out, series);
+    return out;
+  }
+
+  /**
    * 絞り込みの条件(すべて AND)を、行番号 → 残すかどうか の関数にする。効く条件がなければ null。
    *   values: 表示する値の一覧(空の値は「(空)」)。values が null の条件は無視
    *   range:  min 以上・max 以下(どちらか片方でもよい)。空の値は除く。min・max がどちらも null の条件は無視
@@ -405,6 +564,7 @@
         color: s.color,
         yName: s.yName,
         agg: s.agg,
+        role: s.role || null,
         data: s.data,
         summary: {
           count: count,
@@ -420,6 +580,7 @@
 
   /** 表示中のデータを表形式に(CSV 出力用) */
   function toTable(res, display) {
+    if (res.histogram) return histogramTable(res);
     var header = [res.xName].concat(res.series.map(function (s) { return s.label; }));
     var rows = [];
     function fmtX(k) {
@@ -443,6 +604,28 @@
         rows.push([fmtX(k)].concat(map.get(k)));
       });
     }
+    return { header: header, rows: rows };
+  }
+
+  /** 度数分布表(階級、グループごとの度数・相対度数・累積度数・累積相対度数) */
+  function histogramTable(res) {
+    var h = res.histogram;
+    function r4(v) { return Math.round(v * 1e4) / 1e4; }
+    var header = [res.xName + "(以上)", res.xName + "(未満)", "階級値"];
+    h.groups.forEach(function (g) {
+      var p = g.group === null ? "" : g.group + " ";
+      header.push(p + "度数", p + "相対度数(%)", p + "累積度数", p + "累積相対度数(%)");
+    });
+    var cums = h.groups.map(function () { return 0; });
+    var rows = h.bins.map(function (b, k) {
+      var row = [b.lo, b.hi, b.mid];
+      h.groups.forEach(function (g, gi) {
+        var c = g.counts[k];
+        cums[gi] += c;
+        row.push(c, g.total ? r4((c / g.total) * 100) : 0, cums[gi], g.total ? r4((cums[gi] / g.total) * 100) : 0);
+      });
+      return row;
+    });
     return { header: header, rows: rows };
   }
 

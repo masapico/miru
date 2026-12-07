@@ -285,6 +285,18 @@
         ctx.lineWidth = 2;
         ctx.stroke();
       });
+      // ヒストグラムの平均・中央値の縦線
+      var vls = (opts.vlines || []).filter(function (v) { return chart.isDatasetVisible(v.index); });
+      vls.forEach(function (v) {
+        var px = xs.getPixelForValue(v.x);
+        ctx.beginPath();
+        ctx.moveTo(px, area.top);
+        ctx.lineTo(px, area.bottom);
+        ctx.setLineDash(v.dash);
+        ctx.strokeStyle = v.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
       var q = opts.quadrant;
       var qx = null, qy = null;
       if (q && chart.scales.y) {
@@ -302,6 +314,14 @@
       }
       ctx.restore();
       ctx.setLineDash([]);
+
+      // 縦線のラベル(線の上端。重ならないよう段をずらす)
+      vls.forEach(function (v, i) {
+        var px = xs.getPixelForValue(v.x);
+        if (px < area.left || px > area.right) return;
+        var right = px > (area.left + area.right) / 2;
+        labelText(ctx, v.label, right ? px - 4 : px + 4, area.top + 2 + i * (ANALYSIS_FONT.size + 6), right ? "right" : "left", "top");
+      });
 
       // 平均線のラベル(X は線の下端、Y は線の右端)
       if (q) {
@@ -527,6 +547,8 @@
     var leftType = o.chartType;
     var config;
 
+    if (leftType === "histogram" && res.histogram) return histogramConfig(res, o, lb);
+
     if (leftType === "pie") {
       var pd = pieData(res, o.colors);
       notes = pd.notes;
@@ -726,16 +748,7 @@
             enabled: anyLine && !isCat && res.pointCount > 4000,
             algorithm: "min-max",
           },
-          zoom: {
-            pan: { enabled: true, mode: "x" },
-            zoom: {
-              wheel: { enabled: true, modifierKey: "ctrl" },
-              pinch: { enabled: true },
-              drag: { enabled: true, modifierKey: "shift", backgroundColor: "rgba(52,96,251,0.12)", borderColor: "#3460fb", borderWidth: 1 },
-              mode: "x",
-            },
-            limits: { x: { min: "original", max: "original" } },
-          },
+          zoom: zoomOptions(),
         }),
       },
       // コメントを分析の線より上に描くため、vizNotes を後に置く
@@ -746,6 +759,164 @@
       return { key: s.colorKey, label: s.label, color: seriesColor(s), auto: color(s.colorIndex) };
     });
     return { config: config, notes: notes, axisTitles: auto, items: items, analysis: an ? an.result : null };
+  }
+
+  /** 階級の表示「10 以上 20 未満」 */
+  function binText(b) {
+    return fmtNum(b.lo) + " 以上 " + fmtNum(b.hi) + " 未満";
+  }
+
+  /** ズーム(グラフの種類によらず共通) */
+  function zoomOptions() {
+    return {
+      pan: { enabled: true, mode: "x" },
+      zoom: {
+        wheel: { enabled: true, modifierKey: "ctrl" },
+        pinch: { enabled: true },
+        drag: { enabled: true, modifierKey: "shift", backgroundColor: "rgba(52,96,251,0.12)", borderColor: "#3460fb", borderWidth: 1 },
+        mode: "x",
+      },
+      limits: { x: { min: "original", max: "original" } },
+    };
+  }
+
+  /**
+   * ヒストグラム: 数値の X 軸に、階級幅ぴったりの棒を隙間なく並べる。
+   * グループは重ねて描き(grouped: false)、累積相対度数は右軸の折れ線。
+   * o.histogram = {mean, median} で平均・中央値の縦線(プラグイン vizAnalysis)
+   */
+  function histogramConfig(res, o, lb) {
+    var h = res.histogram;
+    var ho = o.histogram || {};
+    var percent = h.yMode === "percent";
+    var G = h.groups.length;
+    var overlay = G > 1;
+    var bins = h.bins;
+    var auto = { x: res.xName, y: percent ? "相対度数(%)" : "度数", y2: h.cumulative ? "累積相対度数(%)" : "" };
+    var many = res.pointCount > 5000;
+
+    var datasets = res.series.map(function (s) {
+      var c = seriesColor(s);
+      if (s.role === "cumulative") {
+        // 1 グループなら棒と同じ色では見えないので濃い灰色
+        if (!overlay) c = TEXT;
+        return {
+          type: "line", label: s.label, data: s.data, yAxisID: "y2", parsing: false, order: 0,
+          borderColor: c, backgroundColor: c, borderWidth: 2, tension: 0, fill: false,
+          pointRadius: bins.length > 60 ? 0 : 3, pointHoverRadius: 5, pointHitRadius: 6,
+          pointBackgroundColor: c, pointBorderColor: "#ffffff", pointBorderWidth: 1,
+        };
+      }
+      return {
+        type: "bar", label: s.label, data: s.data, yAxisID: "y", parsing: false, order: 1,
+        backgroundColor: overlay ? alpha(c, 0.3) : c,
+        borderColor: overlay ? c : "#ffffff",
+        borderWidth: overlay ? 1.5 : (bins.length > 80 ? 0 : 1),
+        borderRadius: 0,
+        borderSkipped: false,
+        barPercentage: 1,
+        categoryPercentage: 1,
+        grouped: false,
+      };
+    });
+
+    var last = bins[bins.length - 1];
+    var x = {
+      type: "linear",
+      min: h.start,
+      max: last.hi,
+      offset: false,
+      grid: { color: GRID, drawTicks: true },
+      border: { color: AXIS },
+      title: { display: true, text: lb.xTitle || auto.x, color: MUTED },
+      ticks: { callback: function (v) { return fmtNum(v); }, maxRotation: 0, autoSkip: true },
+    };
+    if (h.discrete) {
+      // 整数のデータ: 目盛は棒の中心(整数)。多ければ自動の目盛(整数の値になる)
+      if (bins.length <= 30) x.afterBuildTicks = function (axis) { axis.ticks = bins.map(function (b) { return { value: b.mid }; }); };
+      else x.ticks.includeBounds = false;
+    } else if (bins.length <= 20) {
+      // 階級が少なければ目盛を階級の境界にそろえる
+      x.ticks.stepSize = h.width;
+    } else {
+      x.ticks.includeBounds = false; // 端の半端な値(始点・終点)を目盛にしない
+    }
+    var pct = function (v) { return fmtNum(v) + (percent ? "%" : ""); };
+    var scales = {
+      x: x,
+      y: {
+        type: "linear", position: "left", beginAtZero: true, grace: "8%",
+        grid: { color: GRID }, border: { display: false },
+        ticks: { callback: pct },
+        title: { display: true, text: lb.yTitle || auto.y, color: MUTED },
+      },
+    };
+    if (h.cumulative) {
+      scales.y2 = {
+        type: "linear", position: "right", min: 0, max: 100,
+        grid: { drawOnChartArea: false }, border: { display: false },
+        ticks: { callback: function (v) { return fmtNum(v) + "%"; } },
+        title: { display: true, text: lb.y2Title || auto.y2, color: MUTED },
+      };
+    }
+
+    // 平均・中央値の縦線(グループごと。1 グループなら濃い灰色)
+    var vlines = [];
+    h.groups.forEach(function (g, gi) {
+      var c = overlay ? seriesColor(res.series[gi]) : TEXT;
+      var p = overlay ? g.label + " " : "";
+      if (ho.mean && g.stats.mean !== null) vlines.push({ index: gi, x: g.stats.mean, color: c, dash: [8, 4], label: p + "平均 " + fmtNum(g.stats.mean) });
+      if (ho.median && g.stats.median !== null) vlines.push({ index: gi, x: g.stats.median, color: c, dash: [2, 3], label: p + "中央値 " + fmtNum(g.stats.median) });
+    });
+
+    var config = {
+      type: "bar",
+      data: { datasets: datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: many ? false : { duration: 300 },
+        normalized: true,
+        interaction: { mode: "x", intersect: false },
+        scales: scales,
+        plugins: Object.assign(textPlugins(lb), {
+          legend: {
+            display: o.legend !== "none" && datasets.length > 1,
+            position: o.legend === "none" ? "top" : o.legend,
+            labels: { boxWidth: 14, boxHeight: 14, usePointStyle: false, sort: byDatasetIndex },
+          },
+          tooltip: {
+            itemSort: byDatasetIndex,
+            callbacks: {
+              title: function (items) {
+                var it = items[0];
+                if (!it) return "";
+                var s = res.series[it.datasetIndex];
+                if (s.role === "cumulative") return it.dataIndex ? fmtNum(s.data[it.dataIndex].x) + " 未満" : "";
+                return h.discrete ? fmtNum(bins[it.dataIndex].mid) : binText(bins[it.dataIndex]);
+              },
+              label: function (it) {
+                var s = res.series[it.datasetIndex];
+                var g = h.groups[it.datasetIndex % G];
+                if (s.role === "cumulative") return s.label + ": " + fmtNum(it.parsed.y) + "%";
+                var c = g.counts[it.dataIndex];
+                return s.label + ": " + c.toLocaleString("ja-JP") + " 件(" + fmtNum(g.total ? (c / g.total) * 100 : 0) + "%)";
+              },
+            },
+          },
+          vizAnalysis: vlines.length ? { vlines: vlines } : false,
+          vizNotes: { items: (o.annotations || []).map(function (n) {
+            return Object.assign({}, n, { axis: n.axis === "y2" && h.cumulative ? "y2" : "y" });
+          }) },
+          zoom: zoomOptions(),
+        }),
+      },
+      plugins: [bgPlugin, footerPlugin, analysisPlugin, notesPlugin],
+    };
+    var items = res.series.filter(function (s) { return s.role !== "cumulative"; }).map(function (s) {
+      return { key: s.colorKey, label: s.label, color: seriesColor(s), auto: color(s.colorIndex) };
+    });
+    return { config: config, notes: [], axisTitles: auto, items: items, analysis: null };
   }
 
   /**
@@ -880,7 +1051,7 @@
   }
 
   window.VizChart = {
-    render: render, buildConfig: buildConfig, exportSVG: exportSVG, autoAxisTitles: autoAxisTitles,
+    render: render, buildConfig: buildConfig, binText: binText, exportSVG: exportSVG, autoAxisTitles: autoAxisTitles,
     noteAt: noteAt, valueAt: valueAt,
     wrapText: wrapText, PALETTE: PALETTE, PALETTE_NAMES: PALETTE_NAMES, color: color, seriesColor: seriesColor, fmtNum: fmtNum,
   };

@@ -708,3 +708,46 @@ code {
   margin-top: 16px;
   font-size: calc(15 / 16 * 1rem);
 }
+
+/* ---------- ヒストグラム・分布パネル ---------- */
+
+.app-inline-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.app-dist-panel {
+  margin-top: 24px;
+  padding: 0 16px 16px;
+  border: 1px solid var(--app-border-subtle);
+  border-radius: 8px;
+}
+
+.app-dist-panel .app-note-head .app-subheading {
+  margin-top: 16px;
+}
+
+.app-dist-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 16px;
+  align-items: start;
+  margin: 12px 0;
+}
+
+.app-dist-canvas {
+  height: clamp(260px, 40vh, 420px);
+}
+
+.app-dist-buttons {
+  margin-top: 12px;
+}
+
+.app-summary-dist {
+  white-space: nowrap;
+}
+
+.app-dist-controls .app-field-pair {
+  display: contents;
+}

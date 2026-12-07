@@ -3,11 +3,15 @@
  */
 (function () {
   "use strict";
-  var D = window.VizDate, P = window.VizParser, S = window.VizSchema, T = window.VizTransform, V = window.VizChart;
+  var D = window.VizDate, P = window.VizParser, S = window.VizSchema, T = window.VizTransform, V = window.VizChart, H = window.VizHistogram;
 
   var CHART_TYPES = [
     ["line", "折れ線"], ["area", "面"], ["bar", "棒"],
-    ["stacked", "積み上げ棒"], ["scatter", "散布図"], ["pie", "円(ドーナツ)"],
+    ["stacked", "積み上げ棒"], ["scatter", "散布図"], ["histogram", "ヒストグラム"], ["pie", "円(ドーナツ)"],
+  ];
+  var BIN_RULES = [
+    ["auto", "自動(推奨)"], ["sturges", "スタージェス"], ["scott", "スコット"],
+    ["fd", "フリードマン=ダイアコニス"], ["count", "階級数を指定"], ["width", "階級幅を指定"],
   ];
   var RIGHT_TYPES = [["line", "折れ線"], ["area", "面"], ["bar", "棒"], ["stacked", "積み上げ棒"]];
   var LABEL_INPUTS = ["chart-title", "chart-subtitle", "x-title", "y-title", "y2-title", "chart-note", "chart-source"];
@@ -36,6 +40,15 @@
     // 絞り込みの条件(すべて AND){id, col, kind: "values"|"range", values: string[]|null(すべて), min, max, query(値を探す)}
     filters: [],
     filterSeq: 0,
+    prevType: "line",    // 直前のグラフの種類(ヒストグラムへの出入りを知るため)
+    // ヒストグラムにする前の設定 {x, agg, aggRight, bucket, split, annotations}。ほかの種類に戻すときに戻す
+    beforeHist: null,
+    rangeCol: null,      // 期間の欄が対象にしている日時の列
+    // 分布パネル {col}。開いていなければ null。設定は画面の欄(dist-*)にある
+    dist: null,
+    distChart: null,
+    distRes: null,
+    distCfg: null,
   };
 
   /* ---------- DOM ヘルパー ---------- */
@@ -556,8 +569,11 @@
     });
     renameColorKeys(old, name);
     state.filters.forEach(function (f) { if (f.col === old) f.col = name; });
+    if (state.beforeHist && state.beforeHist.x === old) state.beforeHist.x = name;
+    if (state.beforeHist && state.beforeHist.split === old) state.beforeHist.split = name;
+    if (state.dist && state.dist.col === old) state.dist.col = name;
     // 選択中の列は、選択肢の値を新しい列名に書き換えて選択を保つ
-    ["x-col", "split-col", "filter-add-col"].forEach(function (id) {
+    ["x-col", "split-col", "filter-add-col", "dist-col"].forEach(function (id) {
       var sel = $(id);
       if (sel && sel.value === old) sel.options[sel.selectedIndex].value = name;
     });
@@ -657,7 +673,19 @@
     var ct = $("chart-types");
     if (!ct.childElementCount) {
       CHART_TYPES.forEach(function (t, i) { ct.appendChild(makeRadio("chartType", t[0], t[1], i === 0)); });
-      ct.addEventListener("change", function () { onSettingsChange(); });
+      ct.addEventListener("change", onChartTypeChange);
+    }
+    if (isNewFile) {
+      document.querySelector('input[name="chartType"][value="line"]').checked = true;
+      state.prevType = "line";
+      state.beforeHist = null;
+      state.rangeCol = null;
+      closeDist();
+    }
+    if (!$("hist-rule")) {
+      mountSelect("hist-rule", BIN_RULES, "auto");
+      mountSelect("dist-rule", BIN_RULES, "auto");
+      mountSelect("dist-col", [], null);
     }
     mountSelect("chart-type-right", RIGHT_TYPES, isNewFile || !$("chart-type-right") ? "line" : $("chart-type-right").value, { "aria-describedby": "right-type-help" })
       .addEventListener("change", onSettingsChange);
@@ -666,7 +694,7 @@
     var xCandidates = state.defs.filter(function (c) { return c.type !== "empty"; });
     var defaultX = colsOfType(["datetime"])[0] || colsOfType(["category"])[0] || colsOfType(["number"])[0] || xCandidates[0];
     var xVal = !isNewFile && prevX && state.cols[prevX] ? prevX : defaultX && defaultX.name;
-    mountSelect("x-col", xCandidates.map(function (c) { return [c.name, colLabel(c)]; }), xVal, { "aria-describedby": "x-col-help" })
+    mountSelect("x-col", xOptions(), xVal, { "aria-describedby": "x-col-help" })
       .addEventListener("change", function () { clearNotes(); onXChange(); });
 
     if (isNewFile) {
@@ -704,9 +732,81 @@
     var xSel = $("x-col");
     if (!xSel) return;
     var cur = xSel.value;
-    var xCandidates = state.defs.filter(function (c) { return c.type !== "empty"; });
-    fillSelect(xSel, xCandidates.map(function (c) { return [c.name, colLabel(c)]; }), cur);
+    fillSelect(xSel, xOptions(), cur);
+    if (state.dist) fillDistCols(state.dist.col);
     onXChange(false, true);
+  }
+
+  function currentChartType() {
+    return (document.querySelector('input[name="chartType"]:checked') || {}).value || "line";
+  }
+  function isHist() { return currentChartType() === "histogram"; }
+
+  /** X 軸の選択肢(ヒストグラムでは数値の列だけ) */
+  function xOptions() {
+    var cands = isHist() ? colsOfType(["number"]) : state.defs.filter(function (c) { return c.type !== "empty"; });
+    return cands.map(function (c) { return [c.name, colLabel(c)]; });
+  }
+
+  /** 期間の欄が対象にする日時の列。X が日時ならそれ、ヒストグラムでは切り替える前の X(日時なら) */
+  function periodCol() {
+    var x = state.cols[$("x-col").value];
+    if (x && x.type === "datetime") return x.name;
+    var b = state.beforeHist && state.cols[state.beforeHist.x];
+    if (isHist() && b && b.type === "datetime") return b.name;
+    return null;
+  }
+
+  function onChartTypeChange() {
+    var t = currentChartType();
+    if (t === "histogram" && state.prevType !== "histogram") enterHistogram();
+    else if (t !== "histogram" && state.prevType === "histogram") leaveHistogram();
+    state.prevType = t;
+    onSettingsChange();
+  }
+
+  /**
+   * ヒストグラムに切り替える。X が数値でなければ、分布を見る列として
+   * target、チェック中の先頭の Y 列、最初の数値列の順に選ぶ。切り替える前の設定は覚えておく
+   */
+  function enterHistogram(target) {
+    var xSel = $("x-col");
+    var cur = state.cols[xSel.value];
+    state.beforeHist = {
+      x: xSel.value, agg: $("agg").value, aggRight: $("agg-right").value,
+      bucket: $("bucket").value, split: $("split-col").value, annotations: state.annotations,
+    };
+    state.annotations = [];
+    var nums = colsOfType(["number"]);
+    var col = target && state.cols[target] && state.cols[target].type === "number" ? target
+      : cur && cur.type === "number" ? cur.name
+      : (nums.filter(function (c) { return state.yChecked.has(c.name); })[0] || nums[0] || {}).name;
+    fillSelect(xSel, xOptions(), col);
+    onXChange(false, true);
+  }
+
+  /** ヒストグラムからほかの種類に戻す。X・集計・時間の単位・系列の分割・コメントを切り替える前に戻す */
+  function leaveHistogram() {
+    var b = state.beforeHist;
+    state.beforeHist = null;
+    var xSel = $("x-col");
+    var back = b && state.cols[b.x] ? b.x : xSel.value;
+    fillSelect(xSel, xOptions(), back);
+    if (b) {
+      $("agg").value = b.agg;
+      $("agg-right").value = b.aggRight;
+    }
+    state.annotations = b && xSel.value === b.x ? b.annotations : [];
+    onXChange(false, true);
+    if (b) {
+      if (!$("bucket-field").hidden) {
+        $("bucket").value = b.bucket;
+        if ($("bucket").selectedIndex < 0) $("bucket").value = "raw";
+      }
+      $("split-col").value = b.split;
+      if ($("split-col").selectedIndex < 0) $("split-col").value = "";
+    }
+    renderNoteList();
   }
 
   function onXChange(initial, keepOptions) {
@@ -719,12 +819,12 @@
     }
 
     // 既定のグラフ種類: 粗い粒度で点が少なければ棒、カテゴリなら棒
-    if (x && !keepOptions && !initial) {
+    if (x && !keepOptions && !initial && !isHist()) {
       var type = "line";
       if (x.type === "category" || x.type === "text") type = "bar";
       else if (x.type === "datetime" && D.granRank(xm.granularity) >= D.granRank("month")) type = "bar";
       document.querySelector('input[name="chartType"][value="' + type + '"]').checked = true;
-    } else if (x && initial) {
+    } else if (x && initial && !isHist()) {
       if (x.type === "category" || x.type === "text" ||
         (x.type === "datetime" && D.granRank(xm.granularity) >= D.granRank("month") && state.table.rows.length <= 60)) {
         document.querySelector('input[name="chartType"][value="bar"]').checked = true;
@@ -734,7 +834,7 @@
     renderYList();
 
     // 同じ X の値が複数行にある(地域別の月次表など)なら既定の集計を「合計」に
-    if (x && !keepOptions && (x.type === "datetime" || x.type === "number")) {
+    if (x && !keepOptions && !isHist() && (x.type === "datetime" || x.type === "number")) {
       $("agg").value = $("agg-right").value = hasDuplicates(xm.values) ? "sum" : "none";
     }
 
@@ -762,8 +862,10 @@
     }
 
     // 期間フィルタ
-    $("range-fields").hidden = !(x && x.type === "datetime");
-    if (!keepOptions) { $("range-from").value = ""; $("range-to").value = ""; }
+    var pc = periodCol();
+    $("range-fields").hidden = !pc;
+    if (!keepOptions && pc !== state.rangeCol) { $("range-from").value = ""; $("range-to").value = ""; }
+    state.rangeCol = pc;
     syncRangeInputs();
 
     // 条件での絞り込み(列がなくなった・型が合わなくなった条件は消す)
@@ -1034,8 +1136,8 @@
   }
 
   function syncRangeInputs() {
-    var x = state.cols[$("x-col").value];
-    if (!x || x.type !== "datetime") return;
+    var x = state.cols[periodCol()];
+    if (!x) return;
     var st = state.mat[x.name].stats;
     var tz = $("display-tz").value;
     if (st.min !== null) {
@@ -1058,9 +1160,12 @@
         ys.push({ name: c.name, right: state.yRight.has(c.name), color: numericColorIndex(c.name) });
       }
     });
-    var chartType = (document.querySelector('input[name="chartType"]:checked') || {}).value || "line";
+    var chartType = currentChartType();
     var agg = $("agg").value;
-    var usesRight = chartType !== "pie" && ys.some(function (y) { return y.right; });
+    var hist = chartType === "histogram";
+    var usesRight = !hist && chartType !== "pie" && ys.some(function (y) { return y.right; });
+    var rangeCol = periodCol();
+    if (!rangeCol) from = to = null;
     var mixable = chartType !== "scatter";
     return {
       chartType: chartType,
@@ -1074,6 +1179,14 @@
       bucket: $("bucket").value,
       from: from,
       to: to,
+      rangeCol: rangeCol,
+      histogram: hist ? Object.assign(binOpts("hist"), {
+        start: numOrNull($("hist-start").value),
+        cumulative: $("hist-cum").checked,
+        mean: $("hist-mean").checked,
+        median: $("hist-median").checked,
+        color: numericColorIndex(x),
+      }) : null,
       filters: state.filters.filter(isFilterActive).map(function (f) {
         return { col: f.col, kind: f.kind, values: f.values && f.values.slice(), min: f.min, max: f.max };
       }),
@@ -1099,6 +1212,56 @@
       legend: $("legend-pos").value,
       gapFactor: parseFloat($("gap-factor").value) || 0,
     };
+  }
+
+  function numOrNull(v) {
+    var n = parseFloat(v);
+    return isFinite(n) ? n : null;
+  }
+
+  /* ---------- ヒストグラムの階級の欄(メインは hist-*、分布パネルは dist-*) ---------- */
+
+  function binOpts(p) {
+    var rule = $(p + "-rule").value;
+    var v = parseFloat($(p + "-value").value);
+    var yMode = (document.querySelector('input[name="' + p + 'Y"]:checked') || {}).value || "count";
+    return {
+      rule: rule,
+      count: rule === "count" && v >= 1 ? v : null,
+      width: rule === "width" && v > 0 ? v : null,
+      yMode: yMode,
+    };
+  }
+
+  /** 階級数・階級幅の欄: 指定するときだけ入力でき、自動の間は計算した値を placeholder に出す */
+  function syncBinValue(p, res) {
+    var rule = $(p + "-rule").value;
+    var input = $(p + "-value");
+    var manual = rule === "count" || rule === "width";
+    input.disabled = !manual;
+    if (!manual) input.value = "";
+    $(p + "-value-label").textContent = rule === "count" ? "階級数(目安)" : "階級幅";
+    input.step = rule === "count" ? "1" : "any";
+    input.min = rule === "count" ? "1" : "0";
+    var h = res && res.histogram;
+    if (h) input.placeholder = rule === "count" ? String(h.bins.length) : String(h.width);
+  }
+
+  /** 決め方を変えたら、いまの階級数・階級幅を入れておく(そこから調整できるように) */
+  function onRuleChange(p, res) {
+    var rule = $(p + "-rule").value;
+    var input = $(p + "-value");
+    input.value = "";
+    var h = res && res.histogram;
+    if (h && rule === "count") input.value = h.bins.length;
+    else if (h && rule === "width") input.value = h.width;
+    syncBinValue(p, res);
+  }
+
+  function histMeta(h) {
+    var r = h.rule === "count" || h.rule === "width" ? H.RULE_LABEL[h.rule]
+      : (h.rule === "auto" ? "自動: " : "") + H.RULE_LABEL[h.ruleUsed];
+    return "・階級幅 " + V.fmtNum(h.width) + "・" + h.bins.length + " 階級(" + r + ")";
   }
 
   /* ---------- 描画 ---------- */
@@ -1143,6 +1306,7 @@
     if (!state.table || $("viz-section").hidden) return;
     var cfg = readConfig();
     syncDependentFields(cfg);
+    renderDist(cfg);
     var res;
     try {
       res = T.build({ cols: state.cols, mat: state.mat, rowCount: state.table.rows.length }, cfg);
@@ -1179,6 +1343,10 @@
     var meta = "対象 " + res.rowsUsed.toLocaleString("ja-JP") + " / " + res.rowsTotal.toLocaleString("ja-JP") + " 行";
     if (res.xGran) meta += "・" + D.GRAN_LABEL[res.xGran] + "単位";
     meta += aggText(res);
+    if (res.histogram) {
+      meta += histMeta(res.histogram);
+      syncBinValue("hist", res);
+    }
     if (res.pointCount > 4000 && (cfg.chartType === "line" || cfg.chartType === "area")) meta += "・点が多いため間引いて描画";
     $("chart-meta").textContent = meta;
 
@@ -1200,15 +1368,25 @@
   /** 右軸の種類・軸名の入力欄を、いまの設定で意味があるときだけ表示する */
   function syncDependentFields(cfg) {
     var pie = cfg.chartType === "pie";
+    var hist = cfg.chartType === "histogram";
     $("right-type-field").hidden = !cfg.chartTypeRight;
     $("agg-label").textContent = cfg.chartTypeRight ? "集計(左軸)" : "集計";
     $("axis-title-fields").hidden = pie;
-    $("y2-title-field").hidden = pie || !cfg.usesRight;
+    $("y2-title-field").hidden = pie || (hist ? !cfg.histogram.cumulative : !cfg.usesRight);
+    // ヒストグラムは X の列 1 つの度数分布。Y 列・集計は使わない
+    $("hist-fields").hidden = !hist;
+    $("y-field").hidden = hist;
+    $("agg-fields").hidden = hist;
+    $("agg-help").hidden = hist;
+    $("x-col-label").textContent = hist ? "分布を見る列(横軸)" : "X 軸(横軸)";
+    $("x-col-help").textContent = hist ? "数値の列を選びます。横軸に階級、縦軸に度数を描きます" : "日時の列を選ぶと時系列グラフになります";
+    $("split-help").textContent = hist ? "カテゴリ列の値ごとに分布を分けて重ねます" : "カテゴリ列の値ごとに線・棒を分けます";
+    ["begin-zero", "show-points", "gap-factor"].forEach(function (id) { $(id).disabled = hist; });
     // 使えないグラフでは押せなくする(チェックは残し、種類を戻せば効く)
     var scatter = cfg.chartType === "scatter";
     $("show-quadrant").disabled = !scatter;
     $("show-corr").disabled = !scatter;
-    $("show-trend").disabled = pie;
+    $("show-trend").disabled = pie || hist;
   }
 
   /** 集計の表示(左右で違えば軸ごとに書く)。集計なしの軸は書かない */
@@ -1227,6 +1405,7 @@
   function describe(res, cfg, an) {
     function label(list, v) { return list.filter(function (t) { return t[0] === v; })[0][1]; }
     var title = cfg.labels.title.trim();
+    if (res.histogram) return (title ? title + "。" : "") + describeHist(res);
     var s = (title ? title + "。" : "") + label(CHART_TYPES, cfg.chartType) + "グラフ";
     if (cfg.chartTypeRight) s += "(右軸は" + label(RIGHT_TYPES, cfg.chartTypeRight) + ")";
     s += aggText(res).replace(/・/g, "、").replace(/^、/, "。集計: ");
@@ -1306,23 +1485,184 @@
     $("analysis-help").hidden = !help.length;
   }
 
+  function headRow(thead, cols) {
+    thead.textContent = "";
+    thead.appendChild(el("tr", null, cols.map(function (c, i) {
+      return el("th", { className: "dads-table__col-header" + (i ? " app-num" : ""), scope: "col", text: c });
+    })));
+  }
+
+  function swatch(color) {
+    var sw = el("span", { className: "app-swatch", "aria-hidden": "true" });
+    if (color) sw.style.background = color; else sw.hidden = true;
+    return sw;
+  }
+
   function renderSummary(res) {
     var tbody = $("summary-rows");
     tbody.textContent = "";
+    var hist = !!res.histogram;
+    $("summary-heading").textContent = hist ? "要約統計量" : "系列ごとの要約";
+    $("summary-help").hidden = !hist;
+    $("summary-help").textContent = hist ? STATS_HELP : "";
+    if (hist) { fillStatsTable($("summary-head"), tbody, res); return; }
+    headRow($("summary-head"), ["系列", "点数", "最小", "最大", "平均", "最新", "分布"]);
     var pie = state.lastCfg.chartType === "pie";
     res.series.forEach(function (s) {
-      var sw = el("span", { className: "app-swatch", "aria-hidden": "true" });
-      sw.style.background = pie ? "transparent" : V.seriesColor(s);
-      if (pie) sw.hidden = true;
+      var c = state.cols[s.yName];
+      var btn = c && c.type === "number" ? el("button", {
+        className: "dads-button", "data-type": "text", "data-size": "xs", type: "button", text: "分布を見る",
+        "aria-label": "「" + s.yName + "」の分布を見る", onclick: function () { openDist(s.yName); },
+      }) : null;
       tbody.appendChild(el("tr", null, [
-        el("th", { scope: "row" }, [sw, " " + s.label + (s.axis === "y2" ? "(右軸)" : "")]),
+        el("th", { scope: "row" }, [swatch(pie ? null : V.seriesColor(s)), " " + s.label + (s.axis === "y2" ? "(右軸)" : "")]),
         el("td", { className: "app-num", text: s.summary.count.toLocaleString("ja-JP") }),
         el("td", { className: "app-num", text: V.fmtNum(s.summary.min) }),
         el("td", { className: "app-num", text: V.fmtNum(s.summary.max) }),
         el("td", { className: "app-num", text: V.fmtNum(s.summary.avg) }),
         el("td", { className: "app-num", text: V.fmtNum(s.summary.last) }),
+        el("td", { className: "app-num app-summary-dist" }, [btn]),
       ]));
     });
+  }
+
+  var STATS_HELP = "標準偏差は n−1 で割った値(標本標準偏差)、四分位数は線形補間で求めています。";
+
+  /** ヒストグラムの要約統計量の表(グループごと。分けていれば「全体」の行も) */
+  function fillStatsTable(thead, tbody, res) {
+    var h = res.histogram;
+    headRow(thead, ["系列", "件数", "平均", "標準偏差", "最小", "第 1 四分位", "中央値", "第 3 四分位", "最大", "歪度"]);
+    tbody.textContent = "";
+    function row(label, color, st) {
+      tbody.appendChild(el("tr", null, [el("th", { scope: "row" }, [swatch(color), " " + label])].concat(
+        [st.n.toLocaleString("ja-JP")].concat([st.mean, st.sd, st.min, st.q1, st.median, st.q3, st.max, st.skew].map(V.fmtNum))
+          .map(function (t) { return el("td", { className: "app-num", text: t }); }))));
+    }
+    h.groups.forEach(function (g, i) { row(g.label, V.seriesColor(res.series[i]), g.stats); });
+    if (h.groups.length > 1) row("全体", null, h.total);
+  }
+
+  function describeHist(res) {
+    var h = res.histogram;
+    return "ヒストグラム。対象: " + res.xName + "。階級幅 " + V.fmtNum(h.width) + "、" + h.bins.length + " 階級。" +
+      h.groups.map(function (g) {
+        var st = g.stats;
+        return g.label + "(件数 " + st.n.toLocaleString("ja-JP") + "、平均 " + V.fmtNum(st.mean) + "、中央値 " + V.fmtNum(st.median) +
+          "、標準偏差 " + V.fmtNum(st.sd) + ")";
+      }).join("、");
+  }
+
+  /* ---------- 分布パネル(メインのグラフとは別に描くヒストグラム) ---------- */
+
+  function fillDistCols(col) {
+    fillSelect($("dist-col"), colsOfType(["number"]).map(function (c) { return [c.name, c.name]; }), col);
+  }
+
+  function openDist(col) {
+    var first = !state.dist;
+    state.dist = { col: col };
+    fillDistCols(col);
+    if (first) $("dist-overlay").checked = !!$("split-col").value;
+    $("dist-panel").hidden = false;
+    renderDist();
+    $("dist-panel").scrollIntoView({ block: "nearest" });
+    $("dist-col").focus({ preventScroll: true });
+  }
+
+  function closeDist() {
+    state.dist = null;
+    if (state.distChart) { state.distChart.destroy(); state.distChart = null; }
+    state.distRes = state.distCfg = null;
+    $("dist-panel").hidden = true;
+  }
+
+  /** 分布パネルの設定。行の絞り込み・期間・系列の分割・色はメインのグラフに合わせる */
+  function distConfig(main) {
+    var col = state.dist.col;
+    return {
+      chartType: "histogram",
+      x: col,
+      split: $("dist-overlay").checked ? main.split : null,
+      filters: main.filters,
+      from: main.from,
+      to: main.to,
+      rangeCol: main.rangeCol,
+      display: main.display,
+      colors: main.colors,
+      histogram: Object.assign(binOpts("dist"), {
+        mean: $("dist-mean").checked, median: $("dist-median").checked, cumulative: false, color: numericColorIndex(col),
+      }),
+      labels: {},
+      annotations: [],
+      legend: "top",
+    };
+  }
+
+  function renderDist(main) {
+    if (!state.dist || !state.table) return;
+    var col = state.cols[state.dist.col];
+    if (!col || col.type !== "number") { closeDist(); return; }
+    var cfg = distConfig(main || readConfig());
+    if (state.distChart) { state.distChart.destroy(); state.distChart = null; }
+    state.distRes = null;
+    $("dist-notes").textContent = "";
+    $("dist-stats").textContent = "";
+    var res;
+    try {
+      res = T.build({ cols: state.cols, mat: state.mat, rowCount: state.table.rows.length }, cfg);
+    } catch (err) {
+      console.error(err);
+      res = { error: "分布を作成できませんでした: " + (err && err.message || err) };
+    }
+    var ok = !res.error && res.rowsUsed;
+    ["dist-to-main", "dist-png", "dist-csv"].forEach(function (id) { $(id).disabled = !ok; });
+    $("dist-empty").hidden = !!ok;
+    $("dist-chart").hidden = !ok;
+    if (!ok) {
+      $("dist-empty").textContent = res.error || "表示できるデータがありません。絞り込みの条件を確認してください。";
+      $("dist-meta").textContent = "";
+      $("dist-stats-head").textContent = "";
+      return;
+    }
+    var out = V.render($("dist-chart"), res, cfg);
+    state.distChart = out.chart;
+    state.distRes = res;
+    state.distCfg = cfg;
+    syncBinValue("dist", res);
+    $("dist-meta").textContent = "対象 " + res.rowsUsed.toLocaleString("ja-JP") + " 行" + histMeta(res.histogram);
+    var notes = res.notes.slice();
+    if (res.rowsFiltered) notes.push("絞り込みの条件に当てはまらない " + res.rowsFiltered.toLocaleString("ja-JP") + " 行は除外しています。");
+    if (res.excludedX) notes.push("「" + res.xName + "」が空または数値でない " + res.excludedX.toLocaleString("ja-JP") + " 行は除外しています。");
+    notes.forEach(function (n) { $("dist-notes").appendChild(el("li", { text: n })); });
+    fillStatsTable($("dist-stats-head"), $("dist-stats"), res);
+    $("dist-chart").setAttribute("aria-label", describeHist(res));
+  }
+
+  /** 分布パネルの設定で、メインのグラフをヒストグラムにする */
+  function distToMain() {
+    if (!state.dist) return;
+    var col = state.dist.col;
+    var overlay = $("dist-overlay").checked;
+    var wasHist = isHist();
+    document.querySelector('input[name="chartType"][value="histogram"]').checked = true;
+    $("hist-rule").value = $("dist-rule").value;
+    $("hist-value").value = $("dist-value").value;
+    var y = (document.querySelector('input[name="distY"]:checked') || {}).value || "count";
+    document.querySelector('input[name="histY"][value="' + y + '"]').checked = true;
+    $("hist-mean").checked = $("dist-mean").checked;
+    $("hist-median").checked = $("dist-median").checked;
+    if (!wasHist) {
+      enterHistogram(col);
+      state.prevType = "histogram";
+    } else if ($("x-col").value !== col) {
+      $("x-col").value = col;
+      clearNotes();
+      onXChange(false, true);
+    }
+    if (!overlay) $("split-col").value = "";
+    closeDist();
+    onSettingsChange();
+    $("chart").scrollIntoView({ block: "nearest" });
   }
 
   /* ---------- 表示項目の色 ---------- */
@@ -1663,13 +2003,30 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
+  function downloadCSV(table, name) {
+    var blob = new Blob(["\uFEFF" + T.toCSV(table)], { type: "text/csv;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    download(url, name);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
   function saveCSV() {
     if (!state.lastRes) return;
-    var csv = T.toCSV(T.toTable(state.lastRes, state.lastCfg.display));
-    var blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
-    var url = URL.createObjectURL(blob);
-    download(url, baseName() + "_chart_data.csv");
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    downloadCSV(T.toTable(state.lastRes, state.lastCfg.display), baseName() + "_chart_data.csv");
+  }
+
+  function distFileName(suffix) {
+    return baseName() + "_" + String(state.dist.col).replace(/[\\/:*?"<>|\s]+/g, "_") + suffix;
+  }
+
+  function saveDistPNG() {
+    if (!state.distChart) return;
+    download(state.distChart.toBase64Image("image/png", 1), distFileName("_distribution.png"));
+  }
+
+  function saveDistCSV() {
+    if (!state.distRes) return;
+    downloadCSV(T.toTable(state.distRes, state.distCfg.display), distFileName("_frequency.csv"));
   }
 
   /* ---------- 初期化 ---------- */
@@ -1684,6 +2041,20 @@
     $("btn-csv").addEventListener("click", saveCSV);
     $("range-clear").addEventListener("click", function () { $("range-from").value = ""; $("range-to").value = ""; onSettingsChange(); });
     $("filter-add").addEventListener("click", function () { addFilter($("filter-add-col").value); });
+    $("hist-fields").addEventListener("change", function (e) {
+      if (e.target.id === "hist-rule") onRuleChange("hist", state.lastRes);
+      onSettingsChange();
+    });
+    $("dist-panel").addEventListener("change", function (e) {
+      if (!state.dist) return;
+      if (e.target.id === "dist-col") state.dist.col = e.target.value;
+      if (e.target.id === "dist-rule") onRuleChange("dist", state.distRes);
+      renderDist();
+    });
+    $("dist-close").addEventListener("click", closeDist);
+    $("dist-to-main").addEventListener("click", distToMain);
+    $("dist-png").addEventListener("click", saveDistPNG);
+    $("dist-csv").addEventListener("click", saveDistCSV);
     ["range-from", "range-to", "begin-zero", "show-points", "gap-factor", "show-quadrant", "show-corr", "show-trend"].forEach(function (id) {
       $(id).addEventListener("change", onSettingsChange);
     });

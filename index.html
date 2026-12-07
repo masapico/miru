@@ -252,12 +252,76 @@
         </fieldset>
 
         <div class="dads-form-control-label" data-size="sm">
-          <label class="dads-form-control-label__label" for="x-col">X 軸(横軸)</label>
+          <label class="dads-form-control-label__label" for="x-col" id="x-col-label">X 軸(横軸)</label>
           <p id="x-col-help" class="dads-form-control-label__support-text">日時の列を選ぶと時系列グラフになります</p>
           <div class="dads-form-control-label__field" data-select="x-col"></div>
         </div>
 
-        <fieldset class="dads-form-control-label" data-size="sm" aria-describedby="y-help">
+        <div id="hist-fields" class="app-stack" hidden>
+          <div class="app-stack">
+            <div class="app-field-pair">
+              <div class="dads-form-control-label" data-size="sm">
+                <label class="dads-form-control-label__label" for="hist-rule">階級の決め方</label>
+                <div class="dads-form-control-label__field" data-select="hist-rule"></div>
+              </div>
+              <div class="dads-form-control-label" data-size="sm">
+                <label class="dads-form-control-label__label" for="hist-value" id="hist-value-label">階級幅</label>
+                <div class="dads-form-control-label__field">
+                  <span class="dads-input-text">
+                    <input id="hist-value" class="dads-input-text__input" type="number" min="0" step="any" data-size="sm" disabled>
+                  </span>
+                </div>
+              </div>
+            </div>
+            <p class="app-text-muted app-field-note">自動はスタージェスの公式とフリードマン=ダイアコニスの規則のうち、階級幅が狭い方を、きりのよい値に丸めて使います。階級は「以上・未満」で区切ります</p>
+            <fieldset class="dads-form-control-label" data-size="sm">
+              <legend class="dads-form-control-label__legend">
+                <span class="dads-form-control-label__label">縦軸</span>
+              </legend>
+              <div class="dads-form-control-label__field app-inline-radios">
+                <label class="dads-radio" data-size="sm">
+                  <span class="dads-radio__radio"><input class="dads-radio__input" type="radio" name="histY" value="count" checked></span>
+                  <span class="dads-radio__label">度数(件数)</span>
+                </label>
+                <label class="dads-radio" data-size="sm">
+                  <span class="dads-radio__radio"><input class="dads-radio__input" type="radio" name="histY" value="percent"></span>
+                  <span class="dads-radio__label">相対度数(%)</span>
+                </label>
+              </div>
+            </fieldset>
+            <div class="dads-form-control-label" data-size="sm">
+              <label class="dads-form-control-label__label" for="hist-start">階級の始点(任意)</label>
+              <p id="hist-start-help" class="dads-form-control-label__support-text">空欄なら最小値に合わせます。始点より小さい値は除きます</p>
+              <div class="dads-form-control-label__field">
+                <span class="dads-input-text">
+                  <input id="hist-start" class="dads-input-text__input" type="number" step="any" data-size="sm" aria-describedby="hist-start-help">
+                </span>
+              </div>
+            </div>
+            <div class="app-stack app-stack--tight">
+              <label class="dads-checkbox" data-size="sm">
+                <span class="dads-checkbox__checkbox">
+                  <input class="dads-checkbox__input" type="checkbox" id="hist-cum">
+                </span>
+                <span class="dads-checkbox__label">累積相対度数の折れ線を表示する(右軸)</span>
+              </label>
+              <label class="dads-checkbox" data-size="sm">
+                <span class="dads-checkbox__checkbox">
+                  <input class="dads-checkbox__input" type="checkbox" id="hist-mean">
+                </span>
+                <span class="dads-checkbox__label">平均の線を表示する</span>
+              </label>
+              <label class="dads-checkbox" data-size="sm">
+                <span class="dads-checkbox__checkbox">
+                  <input class="dads-checkbox__input" type="checkbox" id="hist-median">
+                </span>
+                <span class="dads-checkbox__label">中央値の線を表示する</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <fieldset class="dads-form-control-label" data-size="sm" aria-describedby="y-help" id="y-field">
           <legend class="dads-form-control-label__legend">
             <span class="dads-form-control-label__label">Y 軸(縦軸)に表示する数値</span>
           </legend>
@@ -285,7 +349,7 @@
           <div class="dads-form-control-label__field" data-select="split-col"></div>
         </div>
 
-        <div class="app-field-pair">
+        <div class="app-field-pair" id="agg-fields">
           <div class="dads-form-control-label" data-size="sm">
             <label class="dads-form-control-label__label" for="agg" id="agg-label">集計</label>
             <div class="dads-form-control-label__field" data-select="agg"></div>
@@ -549,10 +613,91 @@
           <ul class="app-color-list" id="color-list"></ul>
         </div>
 
-        <h3 class="app-subheading">系列ごとの要約</h3>
+        <section id="dist-panel" class="app-dist-panel" aria-labelledby="dist-heading" hidden>
+          <div class="app-note-head">
+            <h3 class="app-subheading" id="dist-heading">分布</h3>
+            <button class="dads-button" data-type="text" data-size="sm" type="button" id="dist-close">閉じる</button>
+          </div>
+          <p class="app-text-muted">上のグラフと同じ絞り込み・期間の行について、集計する前の各行の値の分布(ヒストグラム)を描きます。</p>
+          <div class="app-dist-controls">
+            <div class="dads-form-control-label" data-size="sm">
+              <label class="dads-form-control-label__label" for="dist-col">分布を見る列</label>
+              <div class="dads-form-control-label__field" data-select="dist-col"></div>
+            </div>
+            <div class="app-field-pair">
+              <div class="dads-form-control-label" data-size="sm">
+                <label class="dads-form-control-label__label" for="dist-rule">階級の決め方</label>
+                <div class="dads-form-control-label__field" data-select="dist-rule"></div>
+              </div>
+              <div class="dads-form-control-label" data-size="sm">
+                <label class="dads-form-control-label__label" for="dist-value" id="dist-value-label">階級幅</label>
+                <div class="dads-form-control-label__field">
+                  <span class="dads-input-text">
+                    <input id="dist-value" class="dads-input-text__input" type="number" min="0" step="any" data-size="sm" disabled>
+                  </span>
+                </div>
+              </div>
+            </div>
+            <fieldset class="dads-form-control-label" data-size="sm">
+              <legend class="dads-form-control-label__legend">
+                <span class="dads-form-control-label__label">縦軸</span>
+              </legend>
+              <div class="dads-form-control-label__field app-inline-radios">
+                <label class="dads-radio" data-size="sm">
+                  <span class="dads-radio__radio"><input class="dads-radio__input" type="radio" name="distY" value="count" checked></span>
+                  <span class="dads-radio__label">度数(件数)</span>
+                </label>
+                <label class="dads-radio" data-size="sm">
+                  <span class="dads-radio__radio"><input class="dads-radio__input" type="radio" name="distY" value="percent"></span>
+                  <span class="dads-radio__label">相対度数(%)</span>
+                </label>
+              </div>
+            </fieldset>
+            <div class="app-stack app-stack--tight">
+              <label class="dads-checkbox" data-size="sm">
+                <span class="dads-checkbox__checkbox">
+                  <input class="dads-checkbox__input" type="checkbox" id="dist-mean">
+                </span>
+                <span class="dads-checkbox__label">平均の線</span>
+              </label>
+              <label class="dads-checkbox" data-size="sm">
+                <span class="dads-checkbox__checkbox">
+                  <input class="dads-checkbox__input" type="checkbox" id="dist-median">
+                </span>
+                <span class="dads-checkbox__label">中央値の線</span>
+              </label>
+              <label class="dads-checkbox" data-size="sm">
+                <span class="dads-checkbox__checkbox">
+                  <input class="dads-checkbox__input" type="checkbox" id="dist-overlay">
+                </span>
+                <span class="dads-checkbox__label">系列の分割で分けて重ねる</span>
+              </label>
+            </div>
+          </div>
+          <p class="app-chart-meta" id="dist-meta" aria-live="polite"></p>
+          <div class="app-chart-canvas app-dist-canvas">
+            <canvas id="dist-chart" role="img" aria-label="分布のグラフ"></canvas>
+            <div class="app-chart-empty" id="dist-empty" hidden></div>
+          </div>
+          <ul class="app-notes" id="dist-notes"></ul>
+          <div class="dads-table app-table-scroll" data-size="dense">
+            <table class="dads-table__table" data-cell-border="bottom">
+              <thead id="dist-stats-head"></thead>
+              <tbody id="dist-stats"></tbody>
+            </table>
+          </div>
+          <p class="app-text-muted app-field-note">標準偏差は n−1 で割った値(標本標準偏差)、四分位数は線形補間で求めています。</p>
+          <div class="app-inline-buttons app-dist-buttons">
+            <button class="dads-button" data-type="solid-fill" data-size="sm" type="button" id="dist-to-main">メインのグラフにする</button>
+            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="dist-png">PNG 保存</button>
+            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="dist-csv">CSV 保存(度数分布表)</button>
+          </div>
+        </section>
+
+        <h3 class="app-subheading" id="summary-heading">系列ごとの要約</h3>
         <div class="dads-table app-table-scroll" data-size="dense">
           <table class="dads-table__table" data-cell-border="bottom">
-            <thead>
+            <thead id="summary-head">
               <tr>
                 <th class="dads-table__col-header" scope="col">系列</th>
                 <th class="dads-table__col-header app-num" scope="col">点数</th>
@@ -565,6 +710,7 @@
             <tbody id="summary-rows"></tbody>
           </table>
         </div>
+        <p class="app-text-muted app-field-note" id="summary-help" hidden></p>
 
         <div id="analysis-section" hidden>
           <h3 class="app-subheading">分析の結果</h3>
@@ -625,6 +771,7 @@
 <script src="js/date-adapter.js"></script>
 <script src="js/parser.js"></script>
 <script src="js/schema.js"></script>
+<script src="js/histogram.js"></script>
 <script src="js/transform.js"></script>
 <script src="js/analysis.js"></script>
 <script src="js/chart-view.js"></script>

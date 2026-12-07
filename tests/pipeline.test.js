@@ -372,3 +372,83 @@ test("時間軸で集計なしの軸と集計ありの軸が混ざる", () => {
   assert.deepEqual(r.series.map((s) => s.data.map((p) => p.y)), [[1, 2, 3], [2, 1]]);
   assert.equal(r.sharedX, false);
 });
+
+/* ---------- ヒストグラム ---------- */
+
+function histData() {
+  const lines = ["日時,拠点,値,件数"];
+  const vals = [1.2, 3.4, 5.5, 2.2, 8.9, 4.4, 6.1, 7.7, 3.3, 9.9, 0.5, 5.0];
+  vals.forEach((v, i) => lines.push(`2026-01-${String(i + 1).padStart(2, "0")},${i % 3 ? "東京" : "大阪"},${v},${i % 4}`));
+  lines.push("2026-01-20,東京,,1"); // 値が空の行
+  return lines.join("\n");
+}
+
+test("ヒストグラム: 度数の合計 = 対象行数。階級は全グループ共通", () => {
+  const { ctx } = load(histData(), "h.csv");
+  const r = T.build(ctx, { chartType: "histogram", x: "値", ys: [], display, histogram: { rule: "width", width: 2 } });
+  assert.equal(r.xKind, "linear");
+  assert.equal(r.rowsUsed, 12);
+  assert.equal(r.excludedX, 1);
+  assert.deepEqual(r.histogram.bins.map((b) => b.lo), [0, 2, 4, 6, 8]);
+  assert.deepEqual(r.series[0].data.map((p) => p.y), [2, 3, 3, 2, 2]);
+  assert.deepEqual(r.series[0].data.map((p) => p.x), [1, 3, 5, 7, 9]);
+  assert.equal(r.series[0].role, "freq");
+  assert.equal(r.histogram.groups[0].stats.n, 12);
+  assert.equal(r.agg, null);
+
+  const sp = T.build(ctx, { chartType: "histogram", x: "値", split: "拠点", display, histogram: { rule: "width", width: 2, yMode: "percent", cumulative: true } });
+  const freq = sp.series.filter((s) => s.role === "freq");
+  const cum = sp.series.filter((s) => s.role === "cumulative");
+  assert.deepEqual(freq.map((s) => s.label).sort(), ["大阪", "東京"]);
+  freq.forEach((s) => {
+    assert.equal(s.data.length, 5);
+    assert.ok(Math.abs(s.data.reduce((a, p) => a + p.y, 0) - 100) < 1e-9);
+  });
+  // 累積相対度数: 始点の 0% から各階級の上端を通り 100% で終わる。右軸、色はグループと同じ
+  cum.forEach((s, i) => {
+    assert.equal(s.axis, "y2");
+    assert.deepEqual(s.data[0], { x: 0, y: 0 });
+    assert.equal(s.data[s.data.length - 1].x, 10);
+    assert.ok(Math.abs(s.data[s.data.length - 1].y - 100) < 1e-9);
+    assert.equal(s.colorKey, freq[i].colorKey);
+  });
+  assert.equal(sp.histogram.total.n, 12);
+});
+
+test("ヒストグラム: 絞り込み・期間・始点で除いた行", () => {
+  const { ctx } = load(histData(), "h.csv");
+  const tokyo = T.build(ctx, {
+    chartType: "histogram", x: "値", display, histogram: { rule: "width", width: 2 },
+    filters: [{ col: "拠点", kind: "values", values: ["東京"] }],
+  });
+  assert.equal(tokyo.rowsUsed, 8);
+  assert.equal(tokyo.rowsFiltered, 4);
+  // 期間は別の日時の列(rangeCol)に当てる
+  const from = ctx.mat["日時"].values[0], to = ctx.mat["日時"].values[5];
+  const period = T.build(ctx, { chartType: "histogram", x: "値", display, rangeCol: "日時", from, to, histogram: {} });
+  assert.equal(period.rowsUsed, 6);
+  const start = T.build(ctx, { chartType: "histogram", x: "値", display, histogram: { rule: "width", width: 2, start: 2 } });
+  assert.equal(start.rowsUsed, 10);
+  assert.equal(start.histogram.bins[0].lo, 2);
+  assert.ok(start.notes.some((n) => n.includes("始点より小さい 2 行")));
+});
+
+test("ヒストグラム: 数値でない列はエラー", () => {
+  const { ctx } = load(histData(), "h.csv");
+  assert.match(T.build(ctx, { chartType: "histogram", x: "日時", display }).error, /棒/);
+  assert.match(T.build(ctx, { chartType: "histogram", x: "拠点", display }).error, /数値の列/);
+});
+
+test("ヒストグラム: CSV は度数分布表", () => {
+  const { ctx } = load(histData(), "h.csv");
+  const r = T.build(ctx, { chartType: "histogram", x: "件数", split: "拠点", display, histogram: {} });
+  const t = T.toTable(r, display);
+  assert.deepEqual(t.header.slice(0, 3), ["件数(以上)", "件数(未満)", "階級値"]);
+  assert.equal(t.header.length, 3 + 4 * 2);
+  // 整数のデータ(0〜3)は整数を中心にした幅 1 の階級
+  assert.deepEqual(t.rows.map((row) => row.slice(0, 3)), [[-0.5, 0.5, 0], [0.5, 1.5, 1], [1.5, 2.5, 2], [2.5, 3.5, 3]]);
+  const g = r.histogram.groups[0];
+  const last = t.rows[t.rows.length - 1];
+  assert.equal(last[5], g.total); // 累積度数
+  assert.equal(last[6], 100);    // 累積相対度数
+});
