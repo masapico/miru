@@ -135,6 +135,8 @@
   var NOTE_FONT = { size: 12, lineHeight: 1.45 };
   var NOTE_PAD = { x: 8, y: 5 };
   var NOTE_MAX_W = 240;
+  // 引き出し線の先の矢じり(長さ px・片側の開き角)
+  var NOTE_ARROW = { len: 8, spread: Math.PI / 7 };
   var NOTE_SNAP_PX = 12;
 
   function isCategoryScale(scale) { return scale && scale.type === "category"; }
@@ -188,25 +190,36 @@
 
         var text = String(n.text || "").trim();
         var box = null;
+        var lines = [];
+        // 引き出し線の吹き出し側の端。文字がなければ (px + dx, py + dy)
+        var ex = px + (n.dx || 0), ey = py + (n.dy || 0);
         if (text) {
-          var lines = wrapText(function (s) { return ctx.measureText(s).width; }, text, NOTE_MAX_W);
+          lines = wrapText(function (s) { return ctx.measureText(s).width; }, text, NOTE_MAX_W);
           var tw = 0;
           lines.forEach(function (l) { tw = Math.max(tw, ctx.measureText(l).width); });
           var bw = Math.ceil(tw) + NOTE_PAD.x * 2;
           var bh = Math.ceil(lines.length * lh) + NOTE_PAD.y * 2;
           // (px + dx, py + dy) を吹き出しの中心にし、キャンバスの内側に収める
-          var bx = Math.min(Math.max(px + (n.dx || 0) - bw / 2, 1), chart.width - bw - 1);
-          var by = Math.min(Math.max(py + (n.dy || 0) - bh / 2, 1), chart.height - bh - 1);
+          var bx = Math.min(Math.max(ex - bw / 2, 1), chart.width - bw - 1);
+          var by = Math.min(Math.max(ey - bh / 2, 1), chart.height - bh - 1);
           box = { x: bx, y: by, w: bw, h: bh };
+          ex = bx + bw / 2;
+          ey = by + bh / 2;
+        }
 
-          // 引き出し線(吹き出しの中心へ向けて引き、吹き出しの白地で覆う)
-          ctx.strokeStyle = MUTED;
+        // 引き出し線(吹き出しの中心へ向けて引き、吹き出しの白地で覆う)。
+        // 指している位置は点ではなく矢じりで示す(点はデータの点と見分けにくい)
+        ctx.strokeStyle = MUTED;
+        ctx.lineWidth = 1.5;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+
+        if (box) {
           ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(px, py);
-          ctx.lineTo(bx + bw / 2, by + bh / 2);
-          ctx.stroke();
-
           roundRectPath(ctx, bx, by, bw, bh, 4);
           ctx.fillStyle = "#ffffff";
           ctx.fill();
@@ -220,18 +233,19 @@
           lines.forEach(function (l, i) { ctx.fillText(l, bx + NOTE_PAD.x, by + NOTE_PAD.y + lh / 2 + i * lh); });
         }
 
-        // 指している位置の印
-        ctx.beginPath();
-        ctx.arc(px, py, 4, 0, Math.PI * 2);
-        ctx.fillStyle = TEXT;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(px, py, 4, 0, Math.PI * 2);
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+        // 矢じり(塗らない V 字)。吹き出しより後に描き、吹き出しに隠れないようにする
+        if (Math.hypot(ex - px, ey - py) > NOTE_ARROW.len) {
+          var a = Math.atan2(ey - py, ex - px);
+          ctx.strokeStyle = MUTED;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(px + Math.cos(a - NOTE_ARROW.spread) * NOTE_ARROW.len, py + Math.sin(a - NOTE_ARROW.spread) * NOTE_ARROW.len);
+          ctx.lineTo(px, py);
+          ctx.lineTo(px + Math.cos(a + NOTE_ARROW.spread) * NOTE_ARROW.len, py + Math.sin(a + NOTE_ARROW.spread) * NOTE_ARROW.len);
+          ctx.stroke();
+        }
 
-        hits.push({ id: n.id, px: px, py: py, box: box });
+        hits.push({ id: n.id, px: px, py: py, ex: ex, ey: ey, box: box });
       });
       ctx.restore();
     },
@@ -377,6 +391,8 @@
       var h = hits[i], b = h.box;
       if (b && px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return h.id;
       if (Math.abs(px - h.px) <= 6 && Math.abs(py - h.py) <= 6) return h.id;
+      // 文字のないコメントは、吹き出しの代わりに引き出し線の端でつかむ
+      if (!b && Math.abs(px - h.ex) <= 6 && Math.abs(py - h.ey) <= 6) return h.id;
     }
     return null;
   }
