@@ -6,8 +6,8 @@ Miru は閉域網で使うデータ可視化ツール。CSV / TSV / Excel(.xlsx 
 ## 守ること
 
 - **外部と通信しない**: CDN・Web フォント・外部 API は使わない。ライブラリは `vendor/` に同梱し、`vendor/LICENSES.md` に版・取得元・改変点を書く。vendor のファイルはなるべく改変しない(必要な補いはアプリ側のコードで行う)。
-- **ビルドなし・ES Modules なし**: 各ファイルは IIFE で、`window.VizDate` / `VizWorkbook` / `VizParser` / `VizSchema` / `VizHistogram` / `VizTransform` / `VizAnalysis` / `VizChart` に公開する。`index.html` の `<script>` の並び順が依存関係の順。
-- **DOM に依存させない**: `js/datetime.js`・`workbook.js`・`parser.js`・`schema.js`・`histogram.js`・`transform.js`・`analysis.js` は Node でテストするため、DOM を使わない(`module.exports` にも公開している)。
+- **ビルドなし・ES Modules なし**: 各ファイルは IIFE で、`window.VizDate` / `VizWorkbook` / `VizParser` / `VizSchema` / `VizHistogram` / `VizTransform` / `VizAnalysis` / `VizProject` / `VizChart` に公開する。`index.html` の `<script>` の並び順が依存関係の順。
+- **DOM に依存させない**: `js/datetime.js`・`workbook.js`・`parser.js`・`schema.js`・`histogram.js`・`transform.js`・`analysis.js`・`project.js` は Node でテストするため、DOM を使わない(`module.exports` にも公開している)。
 - **画面は デジタル庁デザインシステム(DADS)の HTML スニペットを使う**(`vendor/dads/`)。色は DADS のトークンや、`chart-view.js` の PALETTE を使う。
 - **文言は日本語**。括弧は半角 `( )` に揃えている。
 
@@ -20,7 +20,8 @@ schema.js     列の型の推定(日時/数値/カテゴリ/文字列)・値の�
 datetime.js   日時・和暦・年度の解析と表示、期間の切り捨て
 histogram.js  ヒストグラムの階級の決め方(makeBins)・度数(countBins)・要約統計量(stats)
 transform.js  絞り込み・集計・系列分割・度数分布 → 描画用の結果(series, xKind など)
-analysis.js   四象限(平均)・相関係数・回帰直線の計算(transform の結果を入力にする)
+analysis.js   四象限(平均)・相関係数・回帰直線の計算(transform の結果を入力にする)、描けるかの判定(availability)
+project.js    設定ファイル(.miru.json)の判別・検査と既定値の補完・データの同梱(gzip+base64)・保存時のデータとの照合
 chart-view.js Chart.js の設定の組み立て(buildConfig)、画面描画、SVG 出力
 date-adapter.js  Chart.js の時間軸アダプタ(表示タイムゾーンを固定)
 app.js        画面の状態・イベント。readConfig() で画面の設定を集めて transform → chart-view に渡す
@@ -41,6 +42,8 @@ node --test tests/*.test.js
 - **タイトル・注記・出典**: グラフの中に描くので PNG / SVG にも入る。注記・出典はプラグイン `vizFooter`(レイアウトボックス)で描いている。
 - **グラフ上のコメント**: `state.annotations`(`{id, x, y, axis, text, dx, dy}`)を `cfg.annotations` で渡し、プラグイン `vizNotes` が描く。x・y はデータの値(カテゴリ軸の x はラベル文字列)、`dx`・`dy` は吹き出しまでのピクセル。文字の入力やドラッグでは集計をやり直さず、`refreshNotes()` でプラグインの設定と `state.lastCfg`(SVG 保存用)だけを差し替える。
 - **分析(四象限・相関係数・回帰直線)**: `cfg.analysis`(`{quadrant, correlation, regression}`)を `buildConfig` が `VizAnalysis.analyze` に渡し、プラグイン `vizAnalysis` が描く。データセットは足さない(凡例・ツールチップ・表示項目の色・コメントのスナップ・CSV 出力に影響させないため)。計算は描画中のデータ(`res.series[].data`)で、カテゴリ・期間軸の X は項目の番号。四象限・相関係数は散布図だけ、回帰直線は文字列カテゴリの X と積み上げ棒では描かない。破線は `shimSvgContext` が SVG の `stroke-dasharray` にしている。
+- **分析の可否**: 描けるかどうかの規則は `VizAnalysis.availability({chartType, chartTypeRight, xType})` に集めている(`analyze` もこれを使う)。画面では `syncAnalysisFields` が、描けない分析のチェックボックスを押せなくし、説明文(`*-help`)を理由に差し替え、チェック中なのに描けないものを `#analysis-warning` に書く。規則を変えたら両方に効く。
+- **設定ファイル(.miru.json)**: 形式は `project.js`(先頭のキーを `"format": "miru-project"` にして、データの JSON と先頭のバイトで見分ける。ファイル選択欄に入ったファイルも `onFilesChange` で判別する)。保存は `snapshot()`(`readConfig` が捨てる画面の値も含む)、データは元のファイルのバイト列を同梱する。読込は `startApply` → `loadDataNow` が `state.applying` を受け取り、列名(`projectColumnNames`、元の列名で対応付ける)→ 型・書式(`applyColumns`)→ `initSettings(true)` の後に `applyChart` の順で当てる。保存時と同じデータと分からない(`same` でない)ときは、解析できない値が増える型・書式は当てない。当てられなかった設定は警告にまとめる。データなしの設定ファイルは `state.pendingProject` に持ち、次に選ばれたデータを `VizProject.compareSource` で照合する。画面の設定を増やしたら、`snapshot` / `applyChart` / `project.js` の `normalize` にも足す。
 - **ヒストグラム**: `chartType: "histogram"` では `transform.build` が `buildHistogram` に分岐し、X の数値列 1 つを数える(Y 列・集計は使わない)。階級は「以上・未満」で全グループ共通、`res.histogram`(bins・groups の度数と統計量など)を返す。系列は `role`: `"freq"`(左軸の棒)と `"cumulative"`(右軸の累積相対度数)。`chart-view.js` は `histogramConfig` で、線形の X 軸に階級幅ぴったりの棒を重ねて(`grouped: false`)描き、平均・中央値の縦線は `vizAnalysis` の `vlines`。`toTable` は度数分布表を返す。整数のデータを幅 1 で数えるときは `discrete`(階級の中心が整数)。期間(`cfg.from` / `to`)は `cfg.rangeCol` の日時の列に当てる(ヒストグラムでは切り替える前の X)。
 - **ヒストグラムへの出入り・分布パネル**: グラフの種類をヒストグラムにすると `enterHistogram` が X・集計・時間の単位・系列の分割・コメントを `state.beforeHist` に覚え、ほかの種類に戻すと `leaveHistogram` が戻す。ヒストグラムの間は X の選択肢が数値列だけ(`xOptions`)。要約の表の「分布を見る」は分布パネル(`state.dist`、2 つ目の Chart.js `state.distChart`)を開き、メインの絞り込み・期間・分割を写した設定(`distConfig`)で同じ `T.build` / `V.render` を使う。メインを描き直すたびにパネルも描き直す。
 - **絞り込みの条件**: `state.filters`(`{id, col, kind: "values"|"range", values, min, max}`、すべて AND)を `cfg.filters` で渡し、`VizTransform.compileFilters` が判定する。values が null なら「すべて」(絞り込まない)。列名の変更では `col` を付け替え、列の型の変更などで列がなくなった・型が合わなくなった条件は `pruneFilters()` で消す。ファイルを読み直すと消える。X 軸の期間(`cfg.from` / `cfg.to`)は別の欄。

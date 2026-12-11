@@ -86,6 +86,25 @@
   }
 
   /**
+   * 分析ごとに、いまのグラフの設定で描けるか。画面で押せなくするときの理由も返す
+   * @param opt  {chartType, chartTypeRight, xType}  chartTypeRight は右軸を使うときだけ(散布図では無視)。
+   *             xType は X の列の型(datetime / number / category / text)
+   * @returns {{quadrant: {ok, reason}, correlation: {ok, reason}, regression: {ok, reason}}}
+   */
+  function availability(opt) {
+    opt = opt || {};
+    var t = opt.chartType || "line";
+    var right = t !== "scatter" && opt.chartTypeRight ? opt.chartTypeRight : null;
+    function res(reason) { return { ok: !reason, reason: reason || null }; }
+    var scatterOnly = t === "scatter" ? null : "散布図でのみ表示できます";
+    var reg = null;
+    if (t === "pie" || t === "histogram") reg = "円グラフ・ヒストグラムでは表示できません";
+    else if (opt.xType && opt.xType !== "datetime" && opt.xType !== "number") reg = "X 軸が数値・日時のときだけ表示できます";
+    else if (t === "stacked" && (!right || right === "stacked")) reg = "積み上げ棒では表示できません";
+    return { quadrant: res(scatterOnly), correlation: res(scatterOnly), regression: res(reg) };
+  }
+
+  /**
    * @param res  VizTransform.build の結果
    * @param opt  {quadrant, correlation, regression, chartType, chartTypeRight}
    * @returns {{any: boolean, quadrant: {mx, my, counts, onLine, n}|null,
@@ -134,9 +153,10 @@
       out.any = true;
     }
 
+    var avail = availability({ chartType: chartType, chartTypeRight: opt.chartTypeRight, xType: res.xType });
     if (opt.regression) {
-      if (res.xType !== "datetime" && res.xType !== "number") {
-        out.notes.push("X 軸が数値・日時でないため、回帰直線は表示しません。");
+      if (!avail.regression.ok) {
+        out.notes.push("回帰直線は表示していません(" + avail.regression.reason + ")。");
       } else {
         var skippedStack = false;
         res.series.forEach(function (s, i) {
@@ -157,6 +177,7 @@
     pearson: pearson,
     linearFit: linearFit,
     slopeUnit: slopeUnit,
+    availability: availability,
     analyze: analyze,
   };
 });

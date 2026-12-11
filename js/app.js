@@ -3,7 +3,7 @@
  */
 (function () {
   "use strict";
-  var D = window.VizDate, P = window.VizParser, S = window.VizSchema, T = window.VizTransform, V = window.VizChart, H = window.VizHistogram, W = window.VizWorkbook;
+  var D = window.VizDate, P = window.VizParser, S = window.VizSchema, T = window.VizTransform, V = window.VizChart, H = window.VizHistogram, W = window.VizWorkbook, A = window.VizAnalysis, J = window.VizProject;
 
   var CHART_TYPES = [
     ["line", "折れ線"], ["area", "面"], ["bar", "棒"],
@@ -50,6 +50,10 @@
     distChart: null,
     distRes: null,
     distCfg: null,
+    // データなしの設定ファイル {project, fileName, warnings}。次に選ばれたデータファイルに当てる
+    pendingProject: null,
+    // 読み込み中のデータに当てる設定ファイル {project, warnings}(loadDataNow が受け取って消す)
+    applying: null,
   };
 
   /* ---------- DOM ヘルパー ---------- */
@@ -137,7 +141,11 @@
   var BANNER_LABEL = { error: "エラー", warning: "警告", success: "成功", "info-1": "お知らせ" };
   var bannerSeq = 0;
 
-  function showBanner(type, heading, lines) {
+  /**
+   * 通知バナーを出す。opts.actions = [{label, primary, onclick}] でボタンを並べる
+   * @returns {HTMLElement} バナー
+   */
+  function showBanner(type, heading, lines, opts) {
     var id = "banner-close-" + ++bannerSeq;
     var banner = el("div", { className: "dads-notification-banner", "data-style": "standard", "data-type": type, role: type === "error" ? "alert" : "status" });
     var h = el("h2", { className: "dads-notification-banner__heading" });
@@ -154,7 +162,16 @@
       else body.appendChild(el("ul", { className: "app-banner-list" }, lines.map(function (l) { return el("li", { text: l }); })));
       banner.appendChild(body);
     }
+    if (opts && opts.actions) {
+      banner.appendChild(el("div", { className: "dads-notification-banner__actions" }, opts.actions.map(function (a) {
+        return el("button", {
+          className: "dads-button", "data-type": a.primary ? "solid-fill" : "outline", "data-size": "md", type: "button",
+          text: a.label, onclick: function () { banner.remove(); a.onclick(); },
+        });
+      })));
+    }
     $("banners").appendChild(banner);
+    return banner;
   }
 
   function clearBanners() { $("banners").textContent = ""; }
@@ -178,7 +195,7 @@
   function onFilesChange(e) {
     var fu = e.currentTarget;
     var info = (fu.files || []).filter(function (f) { return f.file; })[0];
-    if (!info) { resetAll(); return; }
+    if (!info) { state.pendingProject = null; resetAll(); return; }
     if (info.errors && info.errors.length) {
       resetAll();
       showBanner("error", "このファイルは読み込めません", info.errors);
@@ -189,16 +206,23 @@
     $("chart-meta").textContent = "読み込み中…";
     if (file.size >= LOADING_MIN_BYTES) showLoading("ファイルを読み込んでいます…(" + file.name + "、" + fmtBytes(file.size) + ")");
     file.arrayBuffer().then(function (buf) {
-      state.file = { name: file.name, size: file.size, buf: buf, ref: file, isBook: W.isWorkbook(buf, file.name), book: null };
-      state.loadOpt.format = "auto";
-      state.loadOpt.encoding = "auto";
-      state.loadOpt.sheet = null;
-      resetRowOptions();
-      loadData(true);
+      if (J.isProject(buf, file.name)) { openProject(file, buf); return; }
+      if (state.pendingProject) { matchPending(file, buf); return; }
+      openDataFile(file, buf);
     }).catch(function (err) {
       hideLoading();
       showBanner("error", "ファイルを読み込めませんでした", [String(err && err.message || err)]);
     });
+  }
+
+  /** データファイルを、読み込みの設定を既定に戻して開く */
+  function openDataFile(file, buf) {
+    state.file = { name: file.name, size: file.size, buf: buf, ref: file, isBook: W.isWorkbook(buf, file.name), book: null };
+    state.loadOpt.format = "auto";
+    state.loadOpt.encoding = "auto";
+    state.loadOpt.sheet = null;
+    resetRowOptions();
+    loadData(true);
   }
 
   /* ---------- 読み込み中の表示 ---------- */
@@ -263,6 +287,9 @@
   function loadDataNow(isNewFile) {
     clearBanners();
     var file = state.file;
+    var proj = state.applying;
+    state.applying = null;
+    var projWarnings = proj ? proj.warnings.slice() : null;
     var dec, table;
     var opt = {
       format: state.loadOpt.format,
@@ -275,6 +302,7 @@
     try {
       if (file.isBook) {
         if (!file.book) file.book = W.open(file.buf);
+        if (proj) state.loadOpt.sheet = projectSheet(proj.project.load, file.book, projWarnings);
         if (state.loadOpt.sheet == null) state.loadOpt.sheet = file.book.first;
         opt.format = "xlsx";
         table = P.parseRows(W.readSheet(file.book, state.loadOpt.sheet), opt);
@@ -307,6 +335,7 @@
         : "解析できない行を " + table.errorCount + " 行スキップしました", lines);
     }
 
+    if (proj) projectColumnNames(proj.project, table);
     state.defs = S.infer(table, parseOpt());
     state.cols = {};
     state.mat = {};
@@ -314,6 +343,7 @@
       state.cols[c.name] = c;
       state.mat[c.name] = S.materialize(table, c, parseOpt());
     });
+    if (proj && table.rows.length) applyColumns(proj.project, projWarnings, proj.same);
     reportInvalid();
 
     renderLoadOptions(state.encoding, table);
@@ -331,6 +361,10 @@
     if (!table.rows.length) { $("viz-section").hidden = true; return; }
     $("viz-section").hidden = false;
     initSettings(isNewFile);
+    if (proj) {
+      applyChart(proj.project, projWarnings);
+      if (projWarnings.length) showBanner("warning", "設定ファイルの一部を当てられませんでした", projWarnings);
+    }
     scheduleRender(0);
   }
 
@@ -1328,6 +1362,7 @@
 
   function setToolbarEnabled(on) {
     ["btn-reset-zoom", "btn-png", "btn-svg", "btn-csv", "btn-note-mode"].forEach(function (id) { $(id).disabled = !on; });
+    $("btn-save-project").disabled = !state.table;
   }
 
   function renderChart() {
@@ -1410,11 +1445,35 @@
     $("x-col-help").textContent = hist ? "数値の列を選びます。横軸に階級、縦軸に度数を描きます" : "日時の列を選ぶと時系列グラフになります";
     $("split-help").textContent = hist ? "カテゴリ列の値ごとに分布を分けて重ねます" : "カテゴリ列の値ごとに線・棒を分けます";
     ["begin-zero", "show-points", "gap-factor"].forEach(function (id) { $(id).disabled = hist; });
-    // 使えないグラフでは押せなくする(チェックは残し、種類を戻せば効く)
-    var scatter = cfg.chartType === "scatter";
-    $("show-quadrant").disabled = !scatter;
-    $("show-corr").disabled = !scatter;
-    $("show-trend").disabled = pie || hist;
+    syncAnalysisFields(cfg);
+  }
+
+  // 分析のチェックボックスと、その説明文の id・表示名
+  var ANALYSIS_FIELDS = [
+    ["quadrant", "show-quadrant", "quadrant-help", "四象限マトリクス"],
+    ["correlation", "show-corr", "corr-help", "相関係数"],
+    ["regression", "show-trend", "trend-help", "回帰直線"],
+  ];
+
+  /**
+   * 描けない分析は押せなくし、説明文を理由に差し替える(チェックは残し、種類を戻せば効く)。
+   * チェックが入ったまま描けないものは、分析の欄の先頭に書く
+   */
+  function syncAnalysisFields(cfg) {
+    var x = state.cols[cfg.x];
+    var av = A.availability({ chartType: cfg.chartType, chartTypeRight: cfg.chartTypeRight, xType: x ? x.type : null });
+    var off = [];
+    ANALYSIS_FIELDS.forEach(function (f) {
+      var a = av[f[0]], box = $(f[1]), help = $(f[2]);
+      if (help.dataset.text == null) help.dataset.text = help.textContent;
+      box.disabled = !a.ok;
+      help.textContent = a.ok ? help.dataset.text : "このグラフでは使えません: " + a.reason;
+      help.classList.toggle("app-check-help--off", !a.ok);
+      if (!a.ok && box.checked) off.push("「" + f[3] + "」は表示されません(" + a.reason + ")");
+    });
+    var w = $("analysis-warning");
+    w.textContent = off.length ? "チェック中の" + off.join("。") + "。" : "";
+    w.hidden = !off.length;
   }
 
   /** 集計の表示(左右で違えば軸ごとに書く)。集計なしの軸は書かない */
@@ -2057,6 +2116,376 @@
     downloadCSV(T.toTable(state.distRes, state.distCfg.display), distFileName("_frequency.csv"));
   }
 
+  /* ---------- 設定ファイル(.miru.json) ---------- */
+
+  // 「タイトル・ラベル」の欄と、設定ファイルのキー
+  var LABEL_KEYS = { "chart-title": "title", "chart-subtitle": "subtitle", "x-title": "xTitle", "y-title": "yTitle", "y2-title": "y2Title", "chart-note": "note", "chart-source": "source" };
+
+  function rangeValue(id) {
+    var v = $(id).value;
+    return v ? D.fromInputValue(v, $("display-tz").value) : null;
+  }
+
+  /** いまの画面の設定を、設定ファイルの形(データ・ハッシュを除く)にする */
+  function snapshot() {
+    var t = state.table;
+    var book = state.file.book;
+    var L = state.loadOpt;
+    var labels = {};
+    LABEL_INPUTS.forEach(function (id) { labels[LABEL_KEYS[id]] = $(id).value; });
+    var b = state.beforeHist;
+    return {
+      savedAt: new Date().toISOString(),
+      app: "miru",
+      source: { name: state.file.name, size: state.file.size, sha256: null, columns: t.sourceColumns.slice() },
+      data: null,
+      load: {
+        format: L.format, encoding: L.encoding,
+        sheetName: book ? book.sheets[L.sheet].name : null, sheet: book ? L.sheet : null,
+        header: L.header, headerRow: L.headerRow, dataRow: L.dataRow,
+        colNames: L.colNames.map(function (n) { return n || null; }), tz: L.tz, fyStart: L.fyStart,
+      },
+      columns: state.defs.map(function (c) {
+        return { index: c.index, source: t.sourceColumns[c.index], name: c.name, type: c.type, dtFormat: c.type === "datetime" ? c.dtFormat || null : null };
+      }),
+      chart: {
+        chartType: currentChartType(),
+        chartTypeRight: $("chart-type-right").value,
+        x: $("x-col").value,
+        ys: colsOfType(["number"]).filter(function (c) { return state.yChecked.has(c.name); })
+          .map(function (c) { return { name: c.name, right: state.yRight.has(c.name) }; }),
+        agg: $("agg").value,
+        aggRight: $("agg-right").value,
+        bucket: $("bucket").value,
+        split: $("split-col").value || null,
+        range: periodCol() ? { from: rangeValue("range-from"), to: rangeValue("range-to") } : { from: null, to: null },
+        filters: state.filters.map(function (f) {
+          return { col: f.col, kind: f.kind, values: f.values && f.values.slice(), min: f.min, max: f.max };
+        }),
+        histogram: {
+          rule: $("hist-rule").value,
+          value: numOrNull($("hist-value").value),
+          yMode: (document.querySelector('input[name="histY"]:checked') || {}).value || "count",
+          start: numOrNull($("hist-start").value),
+          cumulative: $("hist-cum").checked,
+          mean: $("hist-mean").checked,
+          median: $("hist-median").checked,
+        },
+        display: { tz: $("display-tz").value, calendar: $("calendar").value },
+        labels: labels,
+        legend: $("legend-pos").value,
+        beginAtZero: $("begin-zero").checked,
+        showPoints: $("show-points").checked,
+        gapFactor: parseFloat($("gap-factor").value) || 0,
+        analysis: { quadrant: $("show-quadrant").checked, correlation: $("show-corr").checked, regression: $("show-trend").checked },
+        colors: Object.assign({}, state.colors),
+        annotations: state.annotations.map(function (n) { return { x: n.x, y: n.y, axis: n.axis, text: n.text, dx: n.dx, dy: n.dy }; }),
+        beforeHist: b ? { x: b.x, agg: b.agg, aggRight: b.aggRight, bucket: b.bucket, split: b.split } : null,
+      },
+    };
+  }
+
+  function openSaveDialog() {
+    if (!state.file || !state.table) return;
+    $("save-size").textContent = "元のデータ「" + state.file.name + "」(" + fmtBytes(state.file.size) + ")を圧縮して含めます。";
+    $("save-dialog").showModal();
+  }
+
+  /** 設定ファイルを書き出す。withData ならデータファイルを圧縮して同梱する */
+  function saveProject(withData) {
+    if (!state.file || !state.table) return;
+    var p = snapshot();
+    var file = state.file;
+    var big = withData && file.size >= LOADING_MIN_BYTES;
+    if (big) showLoading("設定ファイルを作成しています…(" + file.name + "、" + fmtBytes(file.size) + ")");
+    Promise.all([J.sha256(file.buf), withData ? J.encodeData(file.buf) : null]).then(function (r) {
+      p.source.sha256 = r[0];
+      p.data = r[1];
+      var blob = new Blob([J.serialize(p)], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      download(url, baseName() + J.EXT);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }).catch(function (err) {
+      console.error(err);
+      showBanner("error", "設定ファイルを作成できませんでした", [String(err && err.message || err)]);
+    }).then(function () { if (big) hideLoading(); });
+  }
+
+  /** 設定ファイルを開く。データがあればそれを、なければ次に選ばれるデータファイルを待つ */
+  function openProject(file, buf) {
+    var r;
+    try {
+      r = J.parse(new TextDecoder("utf-8").decode(buf));
+    } catch (err) {
+      hideLoading();
+      resetAll();
+      showBanner("error", "設定ファイルを読み込めません", [String(err && err.message || err)]);
+      return;
+    }
+    var p = r.project;
+    if (!p.data) {
+      hideLoading();
+      waitForData(p, file.name, r.warnings);
+      return;
+    }
+    state.pendingProject = null;
+    showLoading("設定ファイルのデータを展開しています…(" + file.name + "、" + fmtBytes(file.size) + ")");
+    J.decodeData(p.data).then(function (dbuf) {
+      return J.sha256(dbuf).then(function (h) {
+        var warnings = r.warnings.slice();
+        if (p.source.sha256 && h && h !== p.source.sha256) warnings.push("同梱のデータが、保存時に記録したハッシュと一致しません。");
+        startApply(p, warnings, { name: p.source.name || file.name, size: dbuf.byteLength, buf: dbuf, ref: file }, !(p.source.sha256 && h && h !== p.source.sha256));
+      });
+    }).catch(function (err) {
+      console.error(err);
+      hideLoading();
+      resetAll();
+      showBanner("error", "設定ファイルのデータを読み込めません", [String(err && err.message || err)]);
+    });
+  }
+
+  /**
+   * 設定ファイルの設定で、データを読み込む(列・グラフの設定は loadDataNow の中で当てる)。
+   * same は保存時と同じデータだと分かっていること(違うデータでは、合わない型・書式を当てない)
+   */
+  function startApply(p, warnings, f, same) {
+    state.pendingProject = null;
+    state.file = { name: f.name, size: f.size, buf: f.buf, ref: f.ref, isBook: W.isWorkbook(f.buf, f.name), book: null };
+    var L = p.load;
+    state.loadOpt.format = state.file.isBook ? "auto" : L.format;
+    state.loadOpt.encoding = L.encoding;
+    state.loadOpt.sheet = null;
+    state.loadOpt.header = L.header;
+    state.loadOpt.headerRow = L.headerRow;
+    state.loadOpt.dataRow = L.dataRow;
+    state.loadOpt.colNames = []; // 列名は位置ではなく元の列名で当てる(projectColumnNames)
+    state.loadOpt.tz = L.tz;
+    state.loadOpt.fyStart = L.fyStart;
+    state.applying = { project: p, warnings: warnings, same: !!same };
+    loadData(true);
+  }
+
+  /** 設定ファイルで付けた列名を、元の列名で探して当てる(列の並びが違うデータでも取り違えない) */
+  function projectColumnNames(p, table) {
+    var saved = p.source.columns;
+    var names = table.sourceColumns.map(function (src, i) {
+      var j = saved[i] === src ? i : saved.indexOf(src);
+      return j >= 0 ? p.load.colNames[j] || null : null;
+    });
+    state.loadOpt.colNames = names;
+    table.columns = P.uniqueHeaders(table.sourceColumns.map(function (c, i) { return names[i] || c; }));
+  }
+
+  /** 設定ファイルのシート(名前で探し、なければ番号) */
+  function projectSheet(L, book, warnings) {
+    if (L.sheetName == null && L.sheet == null) return null;
+    var i = book.sheets.map(function (sh) { return sh.name; }).indexOf(L.sheetName);
+    if (i >= 0) return i;
+    if (L.sheet != null && L.sheet < book.sheets.length) {
+      if (L.sheetName != null) warnings.push("シート「" + L.sheetName + "」がないため、" + (L.sheet + 1) + " 番目のシート「" + book.sheets[L.sheet].name + "」を読みました。");
+      return L.sheet;
+    }
+    warnings.push("シート「" + L.sheetName + "」がないため、最初に表示されるシートを読みました。");
+    return null;
+  }
+
+  /** データなしの設定ファイル: データファイルを選んでもらう */
+  function waitForData(p, fileName, warnings) {
+    state.pendingProject = { project: p, fileName: fileName, warnings: warnings };
+    var s = p.source;
+    var actions = [{ label: "データファイルを選ぶ", primary: true, onclick: pickDataFile }];
+    if (state.file && state.table) {
+      var cur = state.file;
+      actions.push({ label: "いま読み込んでいる「" + cur.name + "」に当てる", onclick: function () {
+        matchPending({ name: cur.name, size: cur.size }, cur.buf);
+      } });
+    }
+    actions.push({ label: "取り消す", onclick: function () { state.pendingProject = null; } });
+    showBanner("info-1", "設定ファイル「" + fileName + "」を読み込みました。データファイルを選んでください", [
+      "この設定ファイルにはデータが含まれていません。保存時のデータファイルは「" + (s.name || "(不明)") + "」" +
+        (s.size != null ? "(" + fmtBytes(s.size) + ")" : "") + "です。",
+    ], { actions: actions });
+  }
+
+  function pickDataFile() {
+    $("file-upload").querySelector("[data-js-input]").click();
+  }
+
+  /** データなしの設定ファイルを、選ばれたデータファイルに当てる。保存時と違えば確かめる */
+  function matchPending(file, buf) {
+    var pend = state.pendingProject;
+    var p = pend.project;
+    J.sha256(buf).then(function (h) {
+      var cmp = J.compareSource(p.source, { name: file.name, size: buf.byteLength, sha256: h });
+      var f = { name: file.name, size: buf.byteLength, buf: buf, ref: file.ref || file };
+      if (cmp.ok) { startApply(p, pend.warnings.slice(), f, true); return; }
+      hideLoading();
+      resetAll();
+      showBanner("warning", "選んだデータファイルは、設定ファイル「" + pend.fileName + "」の保存時のデータと違います", cmp.diffs.concat([
+        "当てると、同じグラフにならないことがあります。ない列を使う設定は外します。",
+      ]), { actions: [
+        { label: "それでも当てる", primary: true, onclick: function () { startApply(p, pend.warnings.concat(cmp.diffs), f, false); } },
+        { label: "設定を使わずに開く", onclick: function () { state.pendingProject = null; openDataFile(f.ref, buf); } },
+        { label: "別のファイルを選ぶ", onclick: function () { waitForData(p, pend.fileName, pend.warnings); pickDataFile(); } },
+      ] });
+    });
+  }
+
+  function formatLabel(fmt) {
+    if (fmt.indexOf("custom:") === 0) return fmt.slice(7);
+    var pt = D.PATTERNS.filter(function (x) { return x.id === fmt; })[0];
+    return pt ? pt.label : fmt;
+  }
+
+  function validFormat(fmt) {
+    if (!fmt) return false;
+    if (fmt.indexOf("custom:") === 0) return !!D.compileCustom(fmt.slice(7));
+    return D.PATTERNS.some(function (pt) { return pt.id === fmt; });
+  }
+
+  /**
+   * 設定ファイルの列の型・書式を当てる(列名は projectColumnNames で付いている)。
+   * 同じデータと分からないときは、解析できない値が増える型・書式は当てずに自動判定のままにする
+   */
+  function applyColumns(p, warnings, same) {
+    var t = state.table;
+    var missing = p.source.columns.filter(function (n) { return t.sourceColumns.indexOf(n) < 0; });
+    if (missing.length && !warnings.some(function (w) { return /保存時にあった列/.test(w); })) {
+      warnings.push("保存時にあった列がありません: " + missing.map(function (n) { return "「" + n + "」"; }).join(""));
+    }
+    p.columns.forEach(function (sc) {
+      var c = state.defs.filter(function (d) { return d.index === sc.index && t.sourceColumns[d.index] === sc.source; })[0] ||
+        state.defs.filter(function (d) { return t.sourceColumns[d.index] === sc.source; })[0];
+      if (!c || sc.type === "empty") return;
+      var fmt = sc.type === "datetime" ? sc.dtFormat : null;
+      if (c.type === sc.type && (!fmt || c.dtFormat === fmt)) return;
+      if (fmt && !validFormat(fmt)) {
+        warnings.push("「" + c.name + "」の日時の書式「" + fmt.replace(/^custom:/, "") + "」を解釈できないため、自動判定のままにしました。");
+        if (c.type === "datetime") return;
+        fmt = null;
+      }
+      var prev = { type: c.type, dtFormat: c.dtFormat, granularity: c.granularity, mat: state.mat[c.name] };
+      c.type = sc.type;
+      if (sc.type === "datetime") {
+        if (!fmt) {
+          var det = D.detectColumn(t.rows.map(function (r) { return r[c.index]; }), "date " + c.name, parseOpt());
+          fmt = det ? det.format : c.dtFormat || "ymd";
+        }
+        c.dtFormat = fmt;
+        c.granularity = S.redetectGranularity(t, c, parseOpt());
+      }
+      rematerialize(c.name);
+      if (!same && (state.mat[c.name].invalid || 0) > (prev.mat.invalid || 0)) {
+        c.type = prev.type;
+        c.dtFormat = prev.dtFormat;
+        c.granularity = prev.granularity;
+        state.mat[c.name] = prev.mat;
+        warnings.push("「" + c.name + "」の型・書式(" + S.TYPE_LABEL[sc.type] + (fmt ? "・" + formatLabel(fmt) : "") +
+          ")は、このデータでは解析できない値が増えるため、自動判定のままにしました。");
+      }
+    });
+  }
+
+  function hasOption(sel, v) {
+    return Array.prototype.some.call(sel.options, function (o) { return o.value === v; });
+  }
+
+  function quoteList(names) {
+    return names.map(function (n) { return "「" + n + "」"; }).join("");
+  }
+
+  /** 設定ファイルのグラフの設定を、初期化済みの画面に当てる。当てられなかったものは warnings に足す */
+  function applyChart(p, warnings) {
+    var c = p.chart;
+
+    // 表示のタイムゾーン・暦は、期間の欄の値の読み書きに使うので先に当てる
+    $("display-tz").value = c.display.tz;
+    $("calendar").value = c.display.calendar;
+
+    // グラフの種類(ヒストグラムの間は X の選択肢が数値列だけになる)
+    var type = c.chartType;
+    if (type === "histogram" && !colsOfType(["number"]).length) {
+      warnings.push("数値の列がないため、ヒストグラムにできません。");
+      type = "line";
+    }
+    document.querySelector('input[name="chartType"][value="' + type + '"]').checked = true;
+    state.prevType = type;
+    var b = c.beforeHist;
+    state.beforeHist = type === "histogram" && b ? { x: b.x, agg: b.agg, aggRight: b.aggRight, bucket: b.bucket, split: b.split, annotations: [] } : null;
+    $("chart-type-right").value = c.chartTypeRight;
+
+    // X・Y
+    var xSel = $("x-col");
+    var xs = xOptions().map(function (o) { return o[0]; });
+    var x = c.x && xs.indexOf(c.x) >= 0 ? c.x : xs.indexOf(xSel.value) >= 0 ? xSel.value : xs[0];
+    if (c.x && x !== c.x) warnings.push("X 軸の列「" + c.x + "」がない(または使えない)ため、「" + x + "」にしました。");
+    fillSelect(xSel, xOptions(), x);
+    state.yChecked = new Set();
+    state.yRight = new Set();
+    var nums = colsOfType(["number"]).map(function (col) { return col.name; });
+    var noY = [];
+    c.ys.forEach(function (y) {
+      if (nums.indexOf(y.name) < 0) { noY.push(y.name); return; }
+      if (state.yChecked.size >= MAX_Y) return;
+      state.yChecked.add(y.name);
+      if (y.right) state.yRight.add(y.name);
+    });
+    if (noY.length) warnings.push("Y 軸の列 " + quoteList(noY) + "がない(または数値でない)ため、外しました。");
+
+    // 絞り込み・色・コメント(列がない・型が合わない条件は pruneFilters が消す)
+    state.filters = c.filters.map(function (f) {
+      return { id: ++state.filterSeq, col: f.col, kind: f.kind, values: f.values && f.values.slice(), min: f.min, max: f.max, query: "" };
+    });
+    var before = state.filters.map(function (f) { return f.col; });
+    pruneFilters();
+    var kept = state.filters.map(function (f) { return f.col; });
+    var droppedF = before.filter(function (n) { return kept.indexOf(n) < 0; });
+    if (droppedF.length) warnings.push("絞り込みの条件 " + quoteList(droppedF) + "は、列がない(または型が違う)ため外しました。");
+    state.colors = Object.assign({}, c.colors);
+    state.annotations = c.annotations.map(function (n) { return Object.assign({ id: ++state.noteSeq }, n); });
+
+    // X に合わせて Y の一覧・系列の分割・時間の単位・期間の欄を作り直す(keepOptions: 種類・集計・暦は変えない)
+    onXChange(false, true);
+
+    $("agg").value = c.agg;
+    $("agg-right").value = c.aggRight;
+    if (!$("bucket-field").hidden) {
+      if (hasOption($("bucket"), c.bucket)) $("bucket").value = c.bucket;
+      else if (c.bucket !== "raw") warnings.push("時間の単位「" + (D.GRAN_LABEL[c.bucket] || c.bucket) + "ごと」は、この列では使えないため「元データのまま」にしました。");
+    }
+    var split = c.split || "";
+    if (hasOption($("split-col"), split)) $("split-col").value = split;
+    else warnings.push("系列の分割の列「" + split + "」がない(またはカテゴリでない)ため、分割しないことにしました。");
+
+    var tz = $("display-tz").value;
+    var pc = periodCol();
+    $("range-from").value = c.range.from != null && pc ? D.toInputValue(c.range.from, tz) : "";
+    $("range-to").value = c.range.to != null && pc ? D.toInputValue(c.range.to, tz) : "";
+
+    var h = c.histogram;
+    $("hist-rule").value = h.rule;
+    syncBinValue("hist", null);
+    if (h.rule === "count" || h.rule === "width") $("hist-value").value = h.value != null ? h.value : "";
+    document.querySelector('input[name="histY"][value="' + h.yMode + '"]').checked = true;
+    $("hist-start").value = h.start != null ? h.start : "";
+    $("hist-cum").checked = h.cumulative;
+    $("hist-mean").checked = h.mean;
+    $("hist-median").checked = h.median;
+
+    LABEL_INPUTS.forEach(function (id) { $(id).value = c.labels[LABEL_KEYS[id]] || ""; });
+    $("legend-pos").value = c.legend;
+    $("begin-zero").checked = c.beginAtZero;
+    $("show-points").checked = c.showPoints;
+    $("gap-factor").value = c.gapFactor;
+    $("show-quadrant").checked = c.analysis.quadrant;
+    $("show-corr").checked = c.analysis.correlation;
+    $("show-trend").checked = c.analysis.regression;
+
+    renderFilterList();
+    renderNoteList();
+    updateFilterBadge();
+  }
+
   /* ---------- 初期化 ---------- */
 
   function init() {
@@ -2067,6 +2496,18 @@
     hookNoteEvents();
     $("btn-svg").addEventListener("click", saveSVG);
     $("btn-csv").addEventListener("click", saveCSV);
+    $("btn-save-project").addEventListener("click", openSaveDialog);
+    $("save-dialog").addEventListener("close", function () {
+      if ($("save-dialog").returnValue !== "save") return;
+      saveProject((document.querySelector('input[name="saveData"]:checked') || {}).value !== "no");
+    });
+    $("btn-open-project").addEventListener("click", function () { $("project-input").click(); });
+    $("project-input").addEventListener("change", function (e) {
+      var f = e.target.files && e.target.files[0];
+      e.target.value = "";
+      // ファイル選択欄に入れる(そこで設定ファイルとして判別する)
+      if (f) $("file-upload").addFiles([f]);
+    });
     $("range-clear").addEventListener("click", function () { $("range-from").value = ""; $("range-to").value = ""; onSettingsChange(); });
     $("filter-add").addEventListener("click", function () { addFilter($("filter-add-col").value); });
     $("hist-fields").addEventListener("change", function (e) {

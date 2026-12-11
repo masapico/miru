@@ -141,3 +141,39 @@ test("右軸の系列があるときの四象限は左軸の点で計算する",
   close(an.quadrant.my, 2);
   assert.ok(an.notes.length);
 });
+
+test("分析の可否(availability)", () => {
+  const av = (o) => A.availability(o);
+  // 四象限・相関係数は散布図だけ
+  assert.equal(av({ chartType: "scatter", xType: "number" }).quadrant.ok, true);
+  assert.equal(av({ chartType: "scatter", xType: "category" }).correlation.ok, true);
+  for (const t of ["line", "area", "bar", "stacked", "pie", "histogram"]) {
+    const a = av({ chartType: t, xType: "number" });
+    assert.equal(a.quadrant.ok, false, t);
+    assert.equal(a.correlation.ok, false, t);
+    assert.match(a.quadrant.reason, /散布図/);
+  }
+  // 回帰直線
+  assert.equal(av({ chartType: "line", xType: "datetime" }).regression.ok, true);
+  assert.equal(av({ chartType: "scatter", xType: "number" }).regression.ok, true);
+  assert.match(av({ chartType: "pie", xType: "datetime" }).regression.reason, /円グラフ/);
+  assert.match(av({ chartType: "histogram", xType: "number" }).regression.reason, /ヒストグラム/);
+  assert.match(av({ chartType: "line", xType: "category" }).regression.reason, /数値・日時/);
+  assert.match(av({ chartType: "bar", xType: "text" }).regression.reason, /数値・日時/);
+  assert.match(av({ chartType: "stacked", xType: "datetime" }).regression.reason, /積み上げ棒/);
+  assert.equal(av({ chartType: "stacked", chartTypeRight: "stacked", xType: "datetime" }).regression.ok, false);
+  // 一部の系列だけ積み上げなら描ける
+  assert.equal(av({ chartType: "stacked", chartTypeRight: "line", xType: "datetime" }).regression.ok, true);
+  assert.equal(av({ chartType: "line", chartTypeRight: "stacked", xType: "datetime" }).regression.ok, true);
+  // 散布図では右軸の種類を見ない
+  assert.equal(av({ chartType: "scatter", chartTypeRight: "stacked", xType: "number" }).regression.ok, true);
+});
+
+test("analyze は availability で描けない回帰直線を理由つきで注記する", () => {
+  const ctx = load("cat,v\na,1\nb,2\nc,4\n", "x.csv");
+  const res = T.build(ctx, { chartType: "bar", x: "cat", ys: [{ name: "v", color: 0 }], agg: "none", display });
+  const an = A.analyze(res, { regression: true, chartType: "bar" });
+  assert.equal(an.any, false);
+  assert.equal(an.series[0].fit, null);
+  assert.match(an.notes[0], /X 軸が数値・日時のときだけ/);
+});

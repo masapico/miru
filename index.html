@@ -32,7 +32,7 @@
       <path d="M3 21V3h2v16h16v2H3Zm4-4V10h3v7H7Zm5 0V6h3v11h-3Zm5 0v-4h3v4h-3Z" fill="currentcolor"/>
     </svg>
     <div>
-      <p class="app-header__title">Miru<span class="app-header__sub">v1.3.1 データ可視化ツール</span></p>
+      <p class="app-header__title">Miru<span class="app-header__sub">v1.4.0 - データ可視化ツール</span></p>
       <p class="app-header__lead">CSVやExcelファイルをブラウザ内で読み込んでグラフを作成します。サーバーへ送信されません。</p>
     </div>
   </div>
@@ -97,6 +97,12 @@
         </li>
       </template>
     </dads-file-upload>
+
+    <div class="app-project-open">
+      <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-open-project">設定ファイルを開く</button>
+      <span class="app-text-muted">「設定を保存」で保存した .miru.json を開くと、同じグラフを再現します。ファイルの選択欄に入れても開けます。</span>
+      <input type="file" id="project-input" accept=".json,application/json" hidden>
+    </div>
 
     <p id="loading" class="app-loading" role="status" hidden>
       <span class="app-loading__spinner" aria-hidden="true"></span>
@@ -550,6 +556,7 @@
           </summary>
           <div class="dads-accordion__content app-stack">
             <p class="app-text-muted">表示中の(絞り込み・集計後の)データで計算し、グラフの中に描きます(PNG・SVG 保存にも入ります)。</p>
+            <p id="analysis-warning" class="app-analysis-warning" aria-live="polite" hidden></p>
             <div class="app-stack app-stack--tight">
               <div>
                 <label class="dads-checkbox" data-size="sm">
@@ -592,6 +599,7 @@
             <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-png">PNG 保存</button>
             <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-svg">SVG 保存</button>
             <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-csv">CSV 保存</button>
+            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-save-project">設定を保存</button>
           </div>
         </div>
         <div class="app-chart-canvas">
@@ -759,6 +767,33 @@
   </section>
 </main>
 
+<dialog id="save-dialog" class="app-dialog" aria-labelledby="save-dialog-heading">
+  <form method="dialog" class="app-stack">
+    <h2 id="save-dialog-heading" class="app-dialog__heading">設定を保存</h2>
+    <p class="app-text-muted">読み込みの設定・列の型と書式・グラフの設定・絞り込み・色・コメントを、設定ファイル(.miru.json)に保存します。</p>
+    <fieldset class="dads-form-control-label app-dialog__choices" data-size="sm">
+      <legend class="dads-form-control-label__legend">
+        <span class="dads-form-control-label__label">データ</span>
+      </legend>
+      <label class="dads-radio" data-size="sm">
+        <span class="dads-radio__radio"><input class="dads-radio__input" type="radio" name="saveData" value="yes" checked aria-describedby="save-size"></span>
+        <span class="dads-radio__label">データを含める(推奨)</span>
+      </label>
+      <p id="save-size" class="app-text-muted app-check-help"></p>
+      <label class="dads-radio" data-size="sm">
+        <span class="dads-radio__radio"><input class="dads-radio__input" type="radio" name="saveData" value="no" aria-describedby="save-nodata-help"></span>
+        <span class="dads-radio__label">設定だけ</span>
+      </label>
+      <p id="save-nodata-help" class="app-text-muted app-check-help">開くときにデータファイルを選びます。保存時と同じデータかはハッシュ(SHA-256)で確かめます</p>
+    </fieldset>
+    <p class="app-dialog__caution">データを含めた設定ファイルは、元のデータをすべて含みます。受け渡しの際は、元のデータと同じ扱いにしてください。</p>
+    <div class="app-inline-buttons app-dialog__buttons">
+      <button class="dads-button" data-type="solid-fill" data-size="md" type="submit" value="save">保存する</button>
+      <button class="dads-button" data-type="outline" data-size="md" type="submit" value="cancel">キャンセル</button>
+    </div>
+  </form>
+</dialog>
+
 <footer class="app-footer">
   <div class="app-container">
     <p>origin_repo: <a href="https://github.com/masapico/miru">github.com/masapico/miru</a></p>
@@ -780,6 +815,7 @@
 <script src="js/histogram.js"></script>
 <script src="js/transform.js"></script>
 <script src="js/analysis.js"></script>
+<script src="js/project.js"></script>
 <script src="js/chart-view.js"></script>
 <script src="js/app.js"></script>
 </body>

@@ -63,6 +63,28 @@ code {
 }
 .app-skip-link:focus { top: 8px; }
 
+/* ---------- クリックできる要素のカーソル ----------
+ * DADS はボタン・アコーディオンの見出しを cursor: default にしているので、ここで上書きする(vendor は改変しない)。
+ * 押せない状態(disabled)は default のまま */
+button:not(:disabled):not([aria-disabled="true"]),
+.dads-accordion__summary,
+summary,
+select:not(:disabled),
+label.dads-checkbox,
+label.dads-radio,
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+input[type="color"]:not(:disabled),
+input[type="file"]:not(:disabled),
+a[href] {
+  cursor: pointer;
+}
+
+label.dads-checkbox:has(input:disabled),
+label.dads-radio:has(input:disabled) {
+  cursor: default;
+}
+
 /* ---------- ヘッダー・フッター ---------- */
 
 .app-header {
@@ -315,6 +337,21 @@ code {
   max-width: 320px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* 分析: チェック中なのに、いまのグラフでは描けないもの */
+.app-analysis-warning {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--color-semantic-warning-yellow-1);
+  background: var(--color-primitive-yellow-50);
+  color: var(--app-text);
+  font-size: 0.875rem;
+}
+
+/* 分析: いまのグラフでは使えない理由 */
+.app-check-help--off {
+  color: var(--color-semantic-warning-yellow-2);
 }
 
 .app-cell-warn {
@@ -750,4 +787,52 @@ code {
 
 .app-dist-controls .app-field-pair {
   display: contents;
+}
+
+/* ---------- 設定ファイル(.miru.json) ---------- */
+
+.app-project-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+
+.app-dialog {
+  width: min(560px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+  color: var(--app-text);
+}
+
+.app-dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.app-dialog__heading {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.app-dialog__choices {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.app-dialog__caution {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--color-semantic-warning-yellow-1);
+  background: var(--color-primitive-yellow-50);
+  font-size: 0.875rem;
+}
+
+.app-dialog__buttons {
+  justify-content: flex-end;
 }
