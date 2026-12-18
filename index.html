@@ -32,7 +32,7 @@
       <path d="M3 21V3h2v16h16v2H3Zm4-4V10h3v7H7Zm5 0V6h3v11h-3Zm5 0v-4h3v4h-3Z" fill="currentcolor"/>
     </svg>
     <div>
-      <p class="app-header__title">Miru<span class="app-header__sub">v1.4.1 - データ可視化ツール</span></p>
+      <p class="app-header__title">Miru<span class="app-header__sub">v1.4.2 - データ可視化ツール</span></p>
       <p class="app-header__lead">CSVやExcelファイルをブラウザ内で読み込んでグラフを作成します。サーバーへ送信されません。</p>
     </div>
   </div>
@@ -99,8 +99,8 @@
     </dads-file-upload>
 
     <div class="app-project-open">
-      <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-open-project">設定ファイルを開く</button>
-      <span class="app-text-muted">「設定を保存」で保存した .miru.json を開くと、同じグラフを再現します。ファイルの選択欄に入れても開けます。</span>
+      <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-open-project">スナップショットを開く</button>
+      <span class="app-text-muted">「スナップショットを保存」で保存した .miru.json を開くと、同じグラフを再現します。ファイルの選択欄に入れても開けます。</span>
       <input type="file" id="project-input" accept=".json,application/json" hidden>
     </div>
 
@@ -596,10 +596,10 @@
           <div class="app-inline-buttons">
             <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-note-mode" aria-pressed="false">コメントを追加</button>
             <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-reset-zoom">ズーム解除</button>
-            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-png">PNG 保存</button>
-            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-svg">SVG 保存</button>
-            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-csv">CSV 保存</button>
-            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-save-project">設定を保存</button>
+            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-png">PNG保存</button>
+            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-svg">SVG保存</button>
+            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-csv">CSV保存</button>
+            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-save-project">スナップショットを保存</button>
           </div>
         </div>
         <div class="app-chart-canvas">
@@ -701,8 +701,8 @@
           <p class="app-text-muted app-field-note">標準偏差は n−1 で割った値(標本標準偏差)、四分位数は線形補間で求めています。</p>
           <div class="app-inline-buttons app-dist-buttons">
             <button class="dads-button" data-type="solid-fill" data-size="sm" type="button" id="dist-to-main">メインのグラフにする</button>
-            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="dist-png">PNG 保存</button>
-            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="dist-csv">CSV 保存(度数分布表)</button>
+            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="dist-png">PNG保存</button>
+            <button class="dads-button" data-type="outline" data-size="sm" type="button" id="dist-csv">CSV保存(度数分布表)</button>
           </div>
         </section>
 
@@ -769,8 +769,8 @@
 
 <dialog id="save-dialog" class="app-dialog" aria-labelledby="save-dialog-heading">
   <form method="dialog" class="app-stack">
-    <h2 id="save-dialog-heading" class="app-dialog__heading">設定を保存</h2>
-    <p class="app-text-muted">読み込みの設定・列の型と書式・グラフの設定・絞り込み・色・コメントを、設定ファイル(.miru.json)に保存します。</p>
+    <h2 id="save-dialog-heading" class="app-dialog__heading">スナップショットを保存</h2>
+    <p class="app-text-muted">読み込みの設定・列の型と書式・グラフの設定・絞り込み・色・コメントを、スナップショット(.miru.json)に保存します。</p>
     <fieldset class="dads-form-control-label app-dialog__choices" data-size="sm">
       <legend class="dads-form-control-label__legend">
         <span class="dads-form-control-label__label">データ</span>
@@ -786,7 +786,7 @@
       </label>
       <p id="save-nodata-help" class="app-text-muted app-check-help">開くときにデータファイルを選びます。保存時と同じデータかはハッシュ(SHA-256)で確かめます</p>
     </fieldset>
-    <p class="app-dialog__caution">データを含めた設定ファイルは、元のデータをすべて含みます。受け渡しの際は、元のデータと同じ扱いにしてください。</p>
+    <p class="app-dialog__caution">データを含めたスナップショットは、元のデータをすべて含みます。受け渡しの際は、元のデータと同じ扱いにしてください。</p>
     <div class="app-inline-buttons app-dialog__buttons">
       <button class="dads-button" data-type="solid-fill" data-size="md" type="submit" value="save">保存する</button>
       <button class="dads-button" data-type="outline" data-size="md" type="submit" value="cancel">キャンセル</button>

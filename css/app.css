@@ -789,7 +789,7 @@ label.dads-radio:has(input:disabled) {
   display: contents;
 }
 
-/* ---------- 設定ファイル(.miru.json) ---------- */
+/* ---------- スナップショット(.miru.json) ---------- */
 
 .app-project-open {
   display: flex;

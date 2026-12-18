@@ -7,12 +7,12 @@ const J = require("../js/project.js");
 
 const enc = (s) => new TextEncoder().encode(s).buffer;
 
-test("設定ファイルの判別", () => {
+test("スナップショットの判別", () => {
   assert.equal(J.isProject(enc("[]"), "sales.miru.json"), true);
   assert.equal(J.isProject(enc("[]"), "SALES.MIRU.JSON"), true);
   assert.equal(J.isProject(enc('{"format":"miru-project","version":1}'), "x.json"), true);
   assert.equal(J.isProject(enc('﻿\n  { "format" : "miru-project" }'), "x.json"), true);
-  // データの JSON は設定ファイルではない
+  // データの JSON はスナップショットではない
   assert.equal(J.isProject(enc('[{"format":"miru-project"}]'), "x.json"), false);
   assert.equal(J.isProject(enc('{"rows":[], "format":"miru-project"}'), "x.json"), false);
   assert.equal(J.isProject(enc("a,b\n1,2\n"), "x.csv"), false);
@@ -61,10 +61,10 @@ test("欠けた値は既定値で補う", () => {
   assert.equal(q.chart.histogram.rule, "auto");
 });
 
-test("読めない設定ファイルは断る", () => {
+test("読めないスナップショットは断る", () => {
   assert.throws(() => J.parse("{"), /JSON として読めません/);
-  assert.throws(() => J.parse("[]"), /Miru の設定ファイルではありません/);
-  assert.throws(() => J.parse('{"format":"other"}'), /Miru の設定ファイルではありません/);
+  assert.throws(() => J.parse("[]"), /Miru のスナップショットではありません/);
+  assert.throws(() => J.parse('{"format":"other"}'), /Miru のスナップショットではありません/);
   assert.throws(() => J.parse('{"format":"miru-project","version":2}'), /新しい版の Miru/);
   assert.throws(() => J.parse('{"format":"miru-project"}'), /版が分かりません/);
 });

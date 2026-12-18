@@ -50,9 +50,9 @@
     distChart: null,
     distRes: null,
     distCfg: null,
-    // データなしの設定ファイル {project, fileName, warnings}。次に選ばれたデータファイルに当てる
+    // データなしのスナップショット {project, fileName, warnings}。次に選ばれたデータファイルに当てる
     pendingProject: null,
-    // 読み込み中のデータに当てる設定ファイル {project, warnings}(loadDataNow が受け取って消す)
+    // 読み込み中のデータに当てるスナップショット {project, warnings}(loadDataNow が受け取って消す)
     applying: null,
   };
 
@@ -363,7 +363,7 @@
     initSettings(isNewFile);
     if (proj) {
       applyChart(proj.project, projWarnings);
-      if (projWarnings.length) showBanner("warning", "設定ファイルの一部を当てられませんでした", projWarnings);
+      if (projWarnings.length) showBanner("warning", "スナップショットの一部を当てられませんでした", projWarnings);
     }
     scheduleRender(0);
   }
@@ -2116,9 +2116,9 @@
     downloadCSV(T.toTable(state.distRes, state.distCfg.display), distFileName("_frequency.csv"));
   }
 
-  /* ---------- 設定ファイル(.miru.json) ---------- */
+  /* ---------- スナップショット(.miru.json) ---------- */
 
-  // 「タイトル・ラベル」の欄と、設定ファイルのキー
+  // 「タイトル・ラベル」の欄と、スナップショットのキー
   var LABEL_KEYS = { "chart-title": "title", "chart-subtitle": "subtitle", "x-title": "xTitle", "y-title": "yTitle", "y2-title": "y2Title", "chart-note": "note", "chart-source": "source" };
 
   function rangeValue(id) {
@@ -2126,7 +2126,7 @@
     return v ? D.fromInputValue(v, $("display-tz").value) : null;
   }
 
-  /** いまの画面の設定を、設定ファイルの形(データ・ハッシュを除く)にする */
+  /** いまの画面の設定を、スナップショットの形(データ・ハッシュを除く)にする */
   function snapshot() {
     var t = state.table;
     var book = state.file.book;
@@ -2191,13 +2191,13 @@
     $("save-dialog").showModal();
   }
 
-  /** 設定ファイルを書き出す。withData ならデータファイルを圧縮して同梱する */
+  /** スナップショットを書き出す。withData ならデータファイルを圧縮して同梱する */
   function saveProject(withData) {
     if (!state.file || !state.table) return;
     var p = snapshot();
     var file = state.file;
     var big = withData && file.size >= LOADING_MIN_BYTES;
-    if (big) showLoading("設定ファイルを作成しています…(" + file.name + "、" + fmtBytes(file.size) + ")");
+    if (big) showLoading("スナップショットを作成しています…(" + file.name + "、" + fmtBytes(file.size) + ")");
     Promise.all([J.sha256(file.buf), withData ? J.encodeData(file.buf) : null]).then(function (r) {
       p.source.sha256 = r[0];
       p.data = r[1];
@@ -2207,11 +2207,11 @@
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     }).catch(function (err) {
       console.error(err);
-      showBanner("error", "設定ファイルを作成できませんでした", [String(err && err.message || err)]);
+      showBanner("error", "スナップショットを作成できませんでした", [String(err && err.message || err)]);
     }).then(function () { if (big) hideLoading(); });
   }
 
-  /** 設定ファイルを開く。データがあればそれを、なければ次に選ばれるデータファイルを待つ */
+  /** スナップショットを開く。データがあればそれを、なければ次に選ばれるデータファイルを待つ */
   function openProject(file, buf) {
     var r;
     try {
@@ -2219,7 +2219,7 @@
     } catch (err) {
       hideLoading();
       resetAll();
-      showBanner("error", "設定ファイルを読み込めません", [String(err && err.message || err)]);
+      showBanner("error", "スナップショットを読み込めません", [String(err && err.message || err)]);
       return;
     }
     var p = r.project;
@@ -2229,7 +2229,7 @@
       return;
     }
     state.pendingProject = null;
-    showLoading("設定ファイルのデータを展開しています…(" + file.name + "、" + fmtBytes(file.size) + ")");
+    showLoading("スナップショットのデータを展開しています…(" + file.name + "、" + fmtBytes(file.size) + ")");
     J.decodeData(p.data).then(function (dbuf) {
       return J.sha256(dbuf).then(function (h) {
         var warnings = r.warnings.slice();
@@ -2240,12 +2240,12 @@
       console.error(err);
       hideLoading();
       resetAll();
-      showBanner("error", "設定ファイルのデータを読み込めません", [String(err && err.message || err)]);
+      showBanner("error", "スナップショットのデータを読み込めません", [String(err && err.message || err)]);
     });
   }
 
   /**
-   * 設定ファイルの設定で、データを読み込む(列・グラフの設定は loadDataNow の中で当てる)。
+   * スナップショットの設定で、データを読み込む(列・グラフの設定は loadDataNow の中で当てる)。
    * same は保存時と同じデータだと分かっていること(違うデータでは、合わない型・書式を当てない)
    */
   function startApply(p, warnings, f, same) {
@@ -2265,7 +2265,7 @@
     loadData(true);
   }
 
-  /** 設定ファイルで付けた列名を、元の列名で探して当てる(列の並びが違うデータでも取り違えない) */
+  /** スナップショットで付けた列名を、元の列名で探して当てる(列の並びが違うデータでも取り違えない) */
   function projectColumnNames(p, table) {
     var saved = p.source.columns;
     var names = table.sourceColumns.map(function (src, i) {
@@ -2276,7 +2276,7 @@
     table.columns = P.uniqueHeaders(table.sourceColumns.map(function (c, i) { return names[i] || c; }));
   }
 
-  /** 設定ファイルのシート(名前で探し、なければ番号) */
+  /** スナップショットのシート(名前で探し、なければ番号) */
   function projectSheet(L, book, warnings) {
     if (L.sheetName == null && L.sheet == null) return null;
     var i = book.sheets.map(function (sh) { return sh.name; }).indexOf(L.sheetName);
@@ -2289,7 +2289,7 @@
     return null;
   }
 
-  /** データなしの設定ファイル: データファイルを選んでもらう */
+  /** データなしのスナップショット: データファイルを選んでもらう */
   function waitForData(p, fileName, warnings) {
     state.pendingProject = { project: p, fileName: fileName, warnings: warnings };
     var s = p.source;
@@ -2301,8 +2301,8 @@
       } });
     }
     actions.push({ label: "取り消す", onclick: function () { state.pendingProject = null; } });
-    showBanner("info-1", "設定ファイル「" + fileName + "」を読み込みました。データファイルを選んでください", [
-      "この設定ファイルにはデータが含まれていません。保存時のデータファイルは「" + (s.name || "(不明)") + "」" +
+    showBanner("info-1", "スナップショット「" + fileName + "」を読み込みました。データファイルを選んでください", [
+      "このスナップショットにはデータが含まれていません。保存時のデータファイルは「" + (s.name || "(不明)") + "」" +
         (s.size != null ? "(" + fmtBytes(s.size) + ")" : "") + "です。",
     ], { actions: actions });
   }
@@ -2311,7 +2311,7 @@
     $("file-upload").querySelector("[data-js-input]").click();
   }
 
-  /** データなしの設定ファイルを、選ばれたデータファイルに当てる。保存時と違えば確かめる */
+  /** データなしのスナップショットを、選ばれたデータファイルに当てる。保存時と違えば確かめる */
   function matchPending(file, buf) {
     var pend = state.pendingProject;
     var p = pend.project;
@@ -2321,7 +2321,7 @@
       if (cmp.ok) { startApply(p, pend.warnings.slice(), f, true); return; }
       hideLoading();
       resetAll();
-      showBanner("warning", "選んだデータファイルは、設定ファイル「" + pend.fileName + "」の保存時のデータと違います", cmp.diffs.concat([
+      showBanner("warning", "選んだデータファイルは、スナップショット「" + pend.fileName + "」の保存時のデータと違います", cmp.diffs.concat([
         "当てると、同じグラフにならないことがあります。ない列を使う設定は外します。",
       ]), { actions: [
         { label: "それでも当てる", primary: true, onclick: function () { startApply(p, pend.warnings.concat(cmp.diffs), f, false); } },
@@ -2344,7 +2344,7 @@
   }
 
   /**
-   * 設定ファイルの列の型・書式を当てる(列名は projectColumnNames で付いている)。
+   * スナップショットの列の型・書式を当てる(列名は projectColumnNames で付いている)。
    * 同じデータと分からないときは、解析できない値が増える型・書式は当てずに自動判定のままにする
    */
   function applyColumns(p, warnings, same) {
@@ -2394,7 +2394,7 @@
     return names.map(function (n) { return "「" + n + "」"; }).join("");
   }
 
-  /** 設定ファイルのグラフの設定を、初期化済みの画面に当てる。当てられなかったものは warnings に足す */
+  /** スナップショットのグラフの設定を、初期化済みの画面に当てる。当てられなかったものは warnings に足す */
   function applyChart(p, warnings) {
     var c = p.chart;
 
@@ -2505,7 +2505,7 @@
     $("project-input").addEventListener("change", function (e) {
       var f = e.target.files && e.target.files[0];
       e.target.value = "";
-      // ファイル選択欄に入れる(そこで設定ファイルとして判別する)
+      // ファイル選択欄に入れる(そこでスナップショットとして判別する)
       if (f) $("file-upload").addFiles([f]);
     });
     $("range-clear").addEventListener("click", function () { $("range-from").value = ""; $("range-to").value = ""; onSettingsChange(); });

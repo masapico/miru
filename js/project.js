@@ -1,9 +1,9 @@
 /*
- * project.js — 設定ファイル(.miru.json)の形式・検査・データの同梱(DOM 非依存)
+ * project.js — スナップショット(.miru.json)の形式・検査・データの同梱(DOM 非依存)
  *
  * ブラウザでは window.VizProject、Node では module.exports。
  *
- * 設定ファイルは、読み込みの設定・列の型と書式・グラフの設定と、元のデータファイル(任意)を 1 つの JSON にしたもの。
+ * スナップショットは、読み込みの設定・列の型と書式・グラフの設定と、元のデータファイル(任意)を 1 つの JSON にしたもの。
  * データは元のファイルのバイト列を gzip で圧縮して base64 にする(ブラウザ標準の CompressionStream)。
  * 先頭のキーを "format" にして、データの JSON と先頭の数十バイトで見分けられるようにしている。
  */
@@ -28,7 +28,7 @@
 
   /* ---------- 判別 ---------- */
 
-  /** 設定ファイルか。名前が .miru.json で終わるか、先頭が {"format": "miru-project" で始まる */
+  /** スナップショットか。名前が .miru.json で終わるか、先頭が {"format": "miru-project" で始まる */
   function isProject(buf, name) {
     if (name && String(name).toLowerCase().slice(-EXT.length) === EXT) return true;
     if (!buf) return false;
@@ -40,7 +40,7 @@
 
   /* ---------- 書き出し・読み込み ---------- */
 
-  /** 設定ファイルの文字列にする。format・version を先頭に置く */
+  /** スナップショットの文字列にする。format・version を先頭に置く */
   function serialize(p) {
     var out = { format: FORMAT, version: VERSION };
     Object.keys(p).forEach(function (k) { if (k !== "format" && k !== "version") out[k] = p[k]; });
@@ -56,7 +56,7 @@
   function oneOf(v, list, d) { return list.indexOf(v) >= 0 ? v : d; }
 
   /**
-   * 設定ファイルの文字列を読み、欠けた値を既定値で補う。
+   * スナップショットの文字列を読み、欠けた値を既定値で補う。
    * @returns {{project: object, warnings: string[]}}  形式が違うときは Error を投げる
    */
   function parse(text) {
@@ -64,12 +64,12 @@
     try {
       p = JSON.parse(String(text).replace(/^﻿/, ""));
     } catch (err) {
-      throw new Error("設定ファイルを JSON として読めません(" + (err && err.message || err) + ")");
+      throw new Error("スナップショットを JSON として読めません(" + (err && err.message || err) + ")");
     }
-    if (!isObj(p) || p.format !== FORMAT) throw new Error("Miru の設定ファイルではありません");
-    if (typeof p.version !== "number" || p.version < 1) throw new Error("設定ファイルの版が分かりません");
+    if (!isObj(p) || p.format !== FORMAT) throw new Error("Miru のスナップショットではありません");
+    if (typeof p.version !== "number" || p.version < 1) throw new Error("スナップショットの版が分かりません");
     if (p.version > VERSION) {
-      throw new Error("新しい版の Miru で保存された設定ファイルです(ファイルの版 " + p.version + "、対応している版 " + VERSION + ")");
+      throw new Error("新しい版の Miru で保存されたスナップショットです(ファイルの版 " + p.version + "、対応している版 " + VERSION + ")");
     }
     var warnings = [];
     return { project: normalize(p, warnings), warnings: warnings };
