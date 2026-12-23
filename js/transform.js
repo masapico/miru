@@ -55,7 +55,8 @@
    * @param ctx  {cols: {name: colDef}, mat: {name: materialized}, rowCount}
    * @param cfg  {chartType, chartTypeRight, x, ys:[{name, right, color}], split, agg, aggRight, bucket, from, to,
    *              filters:[{col, kind:"values", values:[]} | {col, kind:"range", min, max}],
-   *              display:{tz, calendar, fyStart}, colors:{colorKey: "#rrggbb"},
+   *              display:{tz, calendar, fyStart}, dataTz: 日時の読み込みに使ったタイムゾーン(省略時は display.tz),
+   *              colors:{colorKey: "#rrggbb"},
    *              rangeCol: 期間(from / to)を当てる列(省略時は x),
    *              histogram:{rule, count, width, start, yMode:"count"|"percent", cumulative}}
    */
@@ -113,6 +114,9 @@
     var xType = xcol.type;
     var bucket = xType === "datetime" && cfg.bucket && cfg.bucket !== "raw" ? cfg.bucket : null;
     var xGran = xType === "datetime" ? bucket || xm.granularity : null;
+    // 四半期・年度・年のデータは時刻ではなく期間なので、表示のタイムゾーンを変えても期間がずれないよう、読み込みのタイムゾーンで扱う
+    var periodDisplay = xType === "datetime" && VizDate.isPeriodGran(xm.granularity)
+      ? Object.assign({}, display, { tz: cfg.dataTz || display.tz }) : display;
     var xKind;
     if (xType === "datetime") xKind = isPie || VizDate.isPeriodGran(xGran) ? "period" : "time";
     else if (xType === "number") {
@@ -167,7 +171,7 @@
     });
     var colors = cfg.colors || {};
     series.forEach(function (s) { s.color = colors[s.colorKey] || null; });
-    var seriesOfGroup = {};
+    var seriesOfGroup = Object.create(null); // 値が "constructor" などでも継承したプロパティに当たらないように
     series.forEach(function (s) {
       var key = s.group === null ? "" : s.group;
       (seriesOfGroup[key] = seriesOfGroup[key] || []).push(s);
@@ -176,7 +180,7 @@
     /* --- X キー --- */
     function keyOf(i) {
       var x = xv[i];
-      if (xType === "datetime" && bucket) return VizDate.startOf(x, bucket, display);
+      if (xType === "datetime" && bucket) return VizDate.startOf(x, bucket, periodDisplay);
       if (xKind === "category" && xType !== "number") return String(x);
       return x;
     }
@@ -281,7 +285,7 @@
     }
     // 年・年度などは欠けた期間も軸に並べる
     if (xKind === "period" && VizDate.isPeriodGran(xGran)) {
-      keyOrder = fillPeriods(keyOrder, xGran, display);
+      keyOrder = fillPeriods(keyOrder, xGran, periodDisplay);
     }
 
     if (xKind === "time" || xKind === "linear") {
@@ -298,7 +302,7 @@
     } else {
       out.keys = keyOrder;
       out.labels = keyOrder.map(function (k) {
-        if (xKind === "period") return VizDate.format(k, xGran, display);
+        if (xKind === "period") return VizDate.format(k, xGran, periodDisplay);
         return String(k);
       });
       aggSeries.forEach(function (s) {
@@ -346,11 +350,13 @@
    */
   function makeGroups(sm, idx, maxGroups, notes) {
     var cats = (sm.categories || []).map(function (c) { return c.value; });
-    if (sm.values.some(function (v) { return v === null; })) cats.push(EMPTY_LABEL);
+    if (cats.indexOf(EMPTY_LABEL) < 0 && sm.values.some(function (v) { return v === null; })) cats.push(EMPTY_LABEL);
     var present = new Set();
     idx.forEach(function (i) { present.add(sm.values[i] === null ? EMPTY_LABEL : String(sm.values[i])); });
     var visible = cats.filter(function (c) { return present.has(c); });
-    var keep = visible.length > maxGroups ? visible.slice(0, maxGroups - 1) : visible;
+    // まとめるときは、元データにある「その他」もまとめた「その他」に含める(同じ名前の系列が 2 つできて二重に数えないように)
+    var keep = visible.length > maxGroups
+      ? visible.filter(function (c) { return c !== OTHER_LABEL; }).slice(0, maxGroups - 1) : visible;
     var keepSet = new Set(keep);
     var groups = keep.slice();
     if (visible.length > keep.length) {
@@ -358,10 +364,10 @@
       notes.push("系列が多いため、上位 " + keep.length + " 件以外を「" + OTHER_LABEL + "」にまとめました。");
     }
     // 色は全データでの出現頻度順に固定(絞り込みで色が変わらないように)
-    var colorOfGroup = {};
-    cats.forEach(function (c, k) { colorOfGroup[c] = k; });
+    var colorOfGroup = new Map();
+    cats.forEach(function (c, k) { colorOfGroup.set(c, k); });
     groups.colorOf = function (g) {
-      return g === OTHER_LABEL ? MAX_SERIES - 1 : Math.min(colorOfGroup[g], MAX_SERIES - 2);
+      return g === OTHER_LABEL ? MAX_SERIES - 1 : Math.min(colorOfGroup.get(g), MAX_SERIES - 2);
     };
     return {
       groups: groups,
@@ -531,6 +537,7 @@
     };
   }
 
+  /** 欠けた期間を補う。元の期間が 1 つでも並びから外れるなら、値を失わないよう補わない */
   function fillPeriods(keys, gran, display) {
     if (keys.length < 2) return keys;
     var unit = gran === "fiscal" ? "year" : gran === "fquarter" ? "quarter" : gran;
@@ -542,7 +549,9 @@
       res.push(t);
       t = VizDate.add(t, 1, unit, display);
     }
-    return guard >= 2000 ? keys : res;
+    if (guard >= 2000) return keys;
+    var filled = new Set(res);
+    return keys.every(function (k) { return filled.has(k); }) ? res : keys;
   }
 
   function finish(out, series) {
@@ -592,16 +601,21 @@
         rows.push([label].concat(res.series.map(function (s) { return s.data[i]; })));
       });
     } else {
+      // X → 行の配列。同じ X の点が複数あれば、系列ごとに n 個目の点を n 行目に書く
       var map = new Map();
       res.series.forEach(function (s, si) {
+        var nth = new Map();
         s.data.forEach(function (p) {
-          var r = map.get(p.x);
-          if (!r) { r = new Array(res.series.length).fill(null); map.set(p.x, r); }
-          r[si] = p.y;
+          var n = nth.get(p.x) || 0;
+          nth.set(p.x, n + 1);
+          var rs = map.get(p.x);
+          if (!rs) { rs = []; map.set(p.x, rs); }
+          if (!rs[n]) rs[n] = new Array(res.series.length).fill(null);
+          rs[n][si] = p.y;
         });
       });
       Array.from(map.keys()).sort(function (a, b) { return a - b; }).forEach(function (k) {
-        rows.push([fmtX(k)].concat(map.get(k)));
+        map.get(k).forEach(function (r) { rows.push([fmtX(k)].concat(r)); });
       });
     }
     return { header: header, rows: rows };

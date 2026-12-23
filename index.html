@@ -2,6 +2,8 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<!-- 外部と通信しないことをブラウザにも守らせる(スクリプトと CSS は file:// で動くよう制限しない) -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; img-src data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Miru</title>
 <meta name="description" content="Miru: CSV/Excel/JSONL ファイルをブラウザ内で読み込み、項目を選んでグラフを作成します。">

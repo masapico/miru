@@ -452,3 +452,85 @@ test("ヒストグラム: CSV は度数分布表", () => {
   assert.equal(last[5], g.total); // 累積度数
   assert.equal(last[6], 100);    // 累積相対度数
 });
+
+/** 1 行目が列名の CSV にして読み込む */
+function loadRows(rows) { return load(rows.join("\n"), "t.csv"); }
+const sumAll = (r) => r.series.reduce((a, s) => a + s.data.reduce((b, v) => b + (v || 0), 0), 0);
+
+test("系列分割: 元データの「その他」は、まとめた「その他」に合流し二重に数えない", () => {
+  const rows = ["x,cat,v"];
+  ["その他", "a", "b", "c", "d", "e", "f", "g", "h", "i"].forEach((c, i) => {
+    for (let k = 0; k < 20 - i; k++) rows.push(`p,${c},1`);
+  });
+  const { ctx } = loadRows(rows);
+  const r = T.build(ctx, { chartType: "bar", x: "x", ys: [{ name: "v" }], split: "cat", agg: "sum", display });
+  assert.equal(r.series.filter((s) => s.label === "その他").length, 1);
+  assert.equal(r.series.length, T.MAX_SERIES);
+  assert.equal(sumAll(r), ctx.rowCount);
+  const h = T.build(ctx, { chartType: "histogram", x: "v", split: "cat", display, histogram: {} });
+  assert.equal(h.rowsUsed, ctx.rowCount);
+});
+
+test("系列分割: 空の値と文字列「(空)」は 1 つの系列になる", () => {
+  const { ctx } = loadRows(["x,cat,v", "p,a,1", "p,,1", "p,(空),1"]);
+  const r = T.build(ctx, { chartType: "bar", x: "x", ys: [{ name: "v" }], split: "cat", agg: "sum", display });
+  assert.deepEqual(r.series.map((s) => s.label).sort(), ["(空)", "a"]);
+  assert.equal(sumAll(r), 3);
+});
+
+test("1000 種類を超える列: 値の一覧・件数が欠けず、絞り込みと分割で行が消えない", () => {
+  const rows = ["x,id,v"];
+  for (let k = 0; k < 3; k++) for (let i = 0; i < 3000; i++) rows.push(`p,u${i},1`);
+  for (let i = 0; i < 500; i++) rows.push("p,u2999,1");
+  const { ctx } = loadRows(rows);
+  const cats = ctx.mat.id.categories;
+  assert.equal(ctx.cols.id.type, "category");
+  assert.equal(cats.length, 3000);
+  assert.deepEqual(cats[0], { value: "u2999", count: 503 });
+  const values = cats.map((c) => c.value).filter((v) => v !== "u0");
+  const f = T.build(ctx, { chartType: "bar", x: "x", ys: [], agg: "count", display, filters: [{ col: "id", kind: "values", values }] });
+  assert.equal(f.rowsUsed, ctx.rowCount - 3);
+  const s = T.build(ctx, { chartType: "bar", x: "x", ys: [{ name: "v" }], agg: "sum", split: "id", display, filters: [{ col: "id", kind: "values", values: ["u1", "u2999"] }] });
+  assert.equal(sumAll(s), 506);
+});
+
+test("CSV 出力: 同じ X の点をすべて書き出す", () => {
+  const { ctx } = loadRows(["x,y,z", "1,10,5", "1,20,", "1,30,7", "2,40,8"]);
+  const r = T.build(ctx, { chartType: "scatter", x: "x", ys: [{ name: "y" }, { name: "z" }], agg: "none", display });
+  assert.deepEqual(T.toTable(r, display).rows, [[1, 10, 5], [1, 20, null], [1, 30, 7], [2, 40, 8]]);
+});
+
+test("四半期・年度: 表示のタイムゾーンが読み込みと違っても、期間の名前と値がずれない", () => {
+  const rows = ["期間,v"];
+  for (let y = 2024; y < 2027; y++) for (let q = 1; q < 5; q++) rows.push(`${y}年第${q}四半期,${y * 10 + q}`);
+  const { ctx } = loadRows(rows);
+  const cfg = { chartType: "bar", x: "期間", ys: [{ name: "v" }], dataTz: "JST" };
+  const utc = { tz: "UTC", calendar: "gregorian", fyStart: 4 };
+  for (const o of [{ agg: "none" }, { agg: "sum", bucket: "year" }]) {
+    const a = T.build(ctx, Object.assign({ display }, cfg, o));
+    const b = T.build(ctx, Object.assign({}, cfg, o, { display: utc }));
+    assert.deepEqual(b.labels, a.labels);
+    assert.deepEqual(b.series[0].data, a.series[0].data);
+  }
+  // dataTz がなくても、値は失わない
+  const c = T.build(ctx, Object.assign({}, cfg, { agg: "none", display: utc, dataTz: undefined }));
+  assert.equal(c.series[0].data.filter((v) => v !== null).length, 12);
+});
+
+test("無限大になる文字列は、解析できない値として扱う", () => {
+  assert.ok(Number.isNaN(S.toNumber("1e999")));
+  const { ctx } = loadRows(["v"].concat(Array.from({ length: 20 }, (_, i) => String(i)), "1e999"));
+  assert.equal(ctx.mat.v.invalid, 1);
+  assert.ok(T.build(ctx, { chartType: "histogram", x: "v", display, histogram: {} }).histogram.bins.length > 0);
+});
+
+test("constructor などの名前の列・値も普通に扱う", () => {
+  const t = P.parse('{"constructor":"x","a":1}\n{"a":2,"toString":"y"}', { fileName: "t.jsonl" });
+  assert.deepEqual(t.columns, ["constructor", "a", "toString"]);
+  assert.deepEqual(t.rows, [["x", 1, null], [null, 2, "y"]]);
+  assert.deepEqual(P.uniqueHeaders(["constructor", "a", "a"]), ["constructor", "a", "a_2"]);
+  const { ctx } = loadRows(["x,cat,v", "p,constructor,1", "p,__proto__,2", "p,b,4"]);
+  const r = T.build(ctx, { chartType: "bar", x: "x", ys: [{ name: "v" }], split: "cat", agg: "sum", display });
+  assert.equal(sumAll(r), 7);
+  assert.ok(r.series.every((s) => Number.isInteger(s.colorIndex)));
+});

@@ -31,7 +31,8 @@
     var s = VizDate.normalize(v).replace(/^\((.*)\)$/, "-$1"); // (123) 表記の負数
     if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?/.test(s.replace(/^[¥$€£]\s*/, ""))) s = s.replace(/,/g, "");
     var m = NUM_RE.exec(s);
-    return m ? parseFloat(m[1]) : NaN;
+    var n = m ? parseFloat(m[1]) : NaN;
+    return isFinite(n) ? n : NaN; // "1e999" などは無限大になるので、解析できない値とする
   }
 
   function toText(v) {
@@ -113,7 +114,8 @@
         if (x !== null && !isNaN(x)) out = x;
       } else {
         out = toText(v);
-        if (distinct.size <= CATEGORY_MAX_DISTINCT * 5) distinct.set(out, (distinct.get(out) || 0) + 1);
+        // 途中で打ち切ると、絞り込みの一覧や系列の分割から値が漏れて行が消えるので、すべて数える
+        distinct.set(out, (distinct.get(out) || 0) + 1);
       }
       if (out === null) {
         invalid++;

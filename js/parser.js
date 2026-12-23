@@ -80,7 +80,7 @@
 
   /** ネストしたオブジェクトを a.b.c 形式にフラット化。配列は JSON 文字列として保持 */
   function flatten(obj, prefix, out) {
-    out = out || {};
+    out = out || Object.create(null); // "constructor" などの列名が継承したプロパティに当たらないように
     for (var k in obj) {
       if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
       var key = prefix ? prefix + "." + k : k;
@@ -99,7 +99,7 @@
 
   function recordsToTable(records) {
     var columns = [];
-    var index = {};
+    var index = Object.create(null);
     var flat = records.map(function (r) {
       var f = flatten(r);
       for (var k in f) {
@@ -177,7 +177,7 @@
   /* ---------- CSV / TSV ---------- */
 
   function uniqueHeaders(header) {
-    var seen = {};
+    var seen = Object.create(null);
     return header.map(function (h, i) {
       var name = String(h == null ? "" : h).trim() || "列" + (i + 1);
       var base = name;
