@@ -2,6 +2,8 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<!-- 外部と通信しないことをブラウザにも守らせる(スクリプトと CSS は file:// で動くよう制限しない) -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; img-src data: blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Miru</title>
 <meta name="description" content="Miru: CSV/Excel/JSONL ファイルをブラウザ内で読み込み、項目を選んでグラフを作成します。">
@@ -32,7 +34,7 @@
       <path d="M3 21V3h2v16h16v2H3Zm4-4V10h3v7H7Zm5 0V6h3v11h-3Zm5 0v-4h3v4h-3Z" fill="currentcolor"/>
     </svg>
     <div>
-      <p class="app-header__title">Miru<span class="app-header__sub">v1.4.2 - データ可視化ツール</span></p>
+      <p class="app-header__title">Miru<span class="app-header__sub">v1.4.3 - データ可視化ツール</span></p>
       <p class="app-header__lead">CSVやExcelファイルをブラウザ内で読み込んでグラフを作成します。サーバーへ送信されません。</p>
     </div>
   </div>

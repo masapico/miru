@@ -33,7 +33,7 @@ app.js        画面の状態・イベント。readConfig() で画面の設定�
 node --test tests/*.test.js
 ```
 
-画面の確認は Edge / Chrome のヘッドレスモードで行える。`index.html` を元に、`<base href="file:///…/miru/">` を付けてサンプルを読み込むスクリプトを足した検証用ページを作業用ディレクトリに作り、`msedge --headless=new --allow-file-access-from-files --virtual-time-budget=8000 --screenshot=… --window-size=1280,1000 <URL>` で撮る(`--dump-dom` で結果の文字列も取れる)。ファイルは `document.getElementById("file-upload").addFiles([new File([text], "x.csv")])` で読み込ませられる。
+画面の確認は Edge / Chrome のヘッドレスモードで行える。`index.html` を元に、`<base href="file:///…/miru/">` を付けてサンプルを読み込むスクリプトを足した検証用ページを作業用ディレクトリに作り、`msedge --headless=new --allow-file-access-from-files --virtual-time-budget=8000 --screenshot=… --window-size=1280,1000 <URL>` で撮る(`--dump-dom` で結果の文字列も取れる)。ファイルは `document.getElementById("file-upload").addFiles([new File([text], "x.csv")])` で読み込ませられる。`index.html` の CSP に `base-uri 'none'` があるので、`<base>` は CSP の `<meta>` より前(`<head>` の直後)に入れる。
 
 ## 注意点
 

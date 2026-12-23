@@ -1253,6 +1253,7 @@
         return { col: f.col, kind: f.kind, values: f.values && f.values.slice(), min: f.min, max: f.max };
       }),
       display: display,
+      dataTz: state.loadOpt.tz,
       labels: {
         title: $("chart-title").value,
         subtitle: $("chart-subtitle").value,
