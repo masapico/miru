@@ -4,22 +4,20 @@
  "savedAt": "2026-01-01T00:00:00.000Z",
  "source": {
   "name": "offices.csv",
-  "size": 1681,
-  "sha256": "74acee29cf31296a46860e45b175effaa97bc134e777a88a226705952b757821",
+  "size": 1284,
+  "sha256": "f7334d940ac28a610d89a80a3e91d0b341b457633d62efffadbb271d4b90171b",
   "columns": [
    "拠点",
    "人口(万人)",
    "椅子の数",
    "苦情の件数",
    "1万人あたりの椅子",
-   "1万人あたりの苦情",
-   "室温",
-   "満足度"
+   "1万人あたりの苦情"
   ]
  },
  "data": {
   "encoding": "gzip+base64",
-  "bytes": "H4sIAAAAAAAACm1UzWqUQRC8B/IeCkUz/TN/b2ciQTAHvXhWMAQ8GAQhxM3Bh9lkzc1XkJpZ5wvi8Utqq6urquf3/c/D5adf5z/wsNs9vvv84uHuzcNu9xKHq4vHr+/3ZzeHD9/wdHl9eH2xP7t5uL/lt07U/ux8f/Zxf/6WsIH/33/mj/F4c3W4+4LD7tXT7ffH3fXpyRycFObSUBWRYdIbVFqHNnF+1gU0WJJAaXCDiztUciWwwMV0AR0hHepQhUkhqwW0E9UWKuDoyCBNGTSV8/ICZHTJ8IBxXG4wcSOuwxeooEqDZagNEdTEWRJwKQtWUURhCVqHCpjUzm+XGgvVkKUs4RwmvZCM0sumrMPRULhcxbBF4RJLlSaEZM5S5wSOaxw3iPqSpQot0pEznECuIT0T2BCSljI1ZIpSo5cwCZiKEbMNdSiDJNOQ34nNMBNFiG1kASuUlxLq0Efj60CS0jbKPA3JIFdhM4ouwoUqyMy7TtvaKFAhLBASyzatsCwVrcGZQtDfCNaPYzdXGoIz2apKRzIhLFVsMzuUJYtjGY2m6ABSm6+hjLwhlzlyCEyFsEq+hdK56AjfhnrGbzHHLkPM6LHBadbs9iivjU3XqZhDkzi8wNgMXkAK0hUWYxsb81IKlE20esTlucS6KMuojN1mfdOQV4gjn/aFK1Nycyp85nAe627HZxVq/LHC+iye8dz/oWuzKDUhRgGCyWb+cVRv09dhjW9IRY55FcoeWBkC00rDExrdqNzZRdsRVyfhqoBz/8YSNMKOT4TxVkLSEujj9irnBltQmUly8rHXa113+tJRDHRDokNH68meV2weyBL0mJ7o32wJKqsCjB4VMWPl3oxky5S5SKBiPKZDUJvu0OaFqvNYs893sdFaH0B+btF7Q+XLxZeChOV41ONplLRp71yxomWG6kxdpRQ43yZ79ngF3ybWeFrLB4dsbag9PfkDOoYB4JEGAAA="
+  "bytes": "H4sIAAAAAAAACm1UO25UQRDMLfkeIJVa05/5HW+NLCQcQEIMEojMFhGCdcBhdr2QcQVUb2BGTxDuq+mu6qru/fX4/XL3/sfNN5yPx6fXH56dv748H4/Pcfl4+3T/5nR4uLz9jJ93ny4vbk+Hh/PjF/7W8ep0uDkd3p1uXvHZ9v5/yCi+vho8SWEuDVURGSa9QaX1CRssSaA0uMHFHSq5TtgR0qEOVZgUdrCYaMDRkcGisooyumR4wNgyN5i4TbSgSoNlKFFTEq6WFUUUlqCVKGvrUtuQpUw5blDpZaIdjoZCoRWTUBNCMvupw6Wy5TJAFVqkI2c4YeqSnidsyCRT4+QwmUopgsayahPT+WIVBqyQNiXUjbdylIXnMUoG6wpTKTrBgkzb65izbZnNObXCslS0BqdJQRtiCWsI9i0k5TSLs0MZZ/wJ2ziQTpimN+Qyum7MaZKaDr2b+yat7EI1oxkGz9ialrzbCHNoEocXmHIl2HoKthhLVqCJquoezah03sZGpI14ySqwEEdzcv/jhVWoSUEorI90TXyibWRUE2JLIejz8qPDGk+nIsdYKpXW/sKe0DhJpXIXbXtUEdKYQyO4vxDfrq6yczCISs/S1OXOoTqKIUgcHSp1VQeyBO3gSLq3mgmgIobL8ytdC1RsfwEb21JaxyJnh7Jhowu+4IbKi+SdsLjs1pxbH9zFTI9dgsVlxhO8Pe7GcIGndX31G+t9JqQEBQAA"
  },
  "load": {
   "format": "auto",
@@ -73,20 +71,6 @@
    "index": 5,
    "source": "1万人あたりの苦情",
    "name": "1万人あたりの苦情",
-   "type": "number",
-   "dtFormat": null
-  },
-  {
-   "index": 6,
-   "source": "室温",
-   "name": "室温",
-   "type": "number",
-   "dtFormat": null
-  },
-  {
-   "index": 7,
-   "source": "満足度",
-   "name": "満足度",
    "type": "number",
    "dtFormat": null
   }

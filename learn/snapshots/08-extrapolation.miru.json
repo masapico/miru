@@ -3,23 +3,18 @@
  "version": 1,
  "savedAt": "2026-01-01T00:00:00.000Z",
  "source": {
-  "name": "offices.csv",
-  "size": 1681,
-  "sha256": "74acee29cf31296a46860e45b175effaa97bc134e777a88a226705952b757821",
+  "name": "daily.csv",
+  "size": 1141,
+  "sha256": "6b9e0c82f29e90a2aa09e5b1aced6db66f2aa9af17903782aca06c41e65c7fac",
   "columns": [
-   "拠点",
-   "人口(万人)",
-   "椅子の数",
-   "苦情の件数",
-   "1万人あたりの椅子",
-   "1万人あたりの苦情",
-   "室温",
-   "満足度"
+   "受付日",
+   "日",
+   "受付件数"
   ]
  },
  "data": {
   "encoding": "gzip+base64",
-  "bytes": "H4sIAAAAAAAACm1UzWqUQRC8B/IeCkUz/TN/b2ciQTAHvXhWMAQ8GAQhxM3Bh9lkzc1XkJpZ5wvi8Utqq6urquf3/c/D5adf5z/wsNs9vvv84uHuzcNu9xKHq4vHr+/3ZzeHD9/wdHl9eH2xP7t5uL/lt07U/ux8f/Zxf/6WsIH/33/mj/F4c3W4+4LD7tXT7ffH3fXpyRycFObSUBWRYdIbVFqHNnF+1gU0WJJAaXCDiztUciWwwMV0AR0hHepQhUkhqwW0E9UWKuDoyCBNGTSV8/ICZHTJ8IBxXG4wcSOuwxeooEqDZagNEdTEWRJwKQtWUURhCVqHCpjUzm+XGgvVkKUs4RwmvZCM0sumrMPRULhcxbBF4RJLlSaEZM5S5wSOaxw3iPqSpQot0pEznECuIT0T2BCSljI1ZIpSo5cwCZiKEbMNdSiDJNOQ34nNMBNFiG1kASuUlxLq0Efj60CS0jbKPA3JIFdhM4ouwoUqyMy7TtvaKFAhLBASyzatsCwVrcGZQtDfCNaPYzdXGoIz2apKRzIhLFVsMzuUJYtjGY2m6ABSm6+hjLwhlzlyCEyFsEq+hdK56AjfhnrGbzHHLkPM6LHBadbs9iivjU3XqZhDkzi8wNgMXkAK0hUWYxsb81IKlE20esTlucS6KMuojN1mfdOQV4gjn/aFK1Nycyp85nAe627HZxVq/LHC+iye8dz/oWuzKDUhRgGCyWb+cVRv09dhjW9IRY55FcoeWBkC00rDExrdqNzZRdsRVyfhqoBz/8YSNMKOT4TxVkLSEujj9irnBltQmUly8rHXa113+tJRDHRDokNH68meV2weyBL0mJ7o32wJKqsCjB4VMWPl3oxky5S5SKBiPKZDUJvu0OaFqvNYs893sdFaH0B+btF7Q+XLxZeChOV41ONplLRp71yxomWG6kxdpRQ43yZ79ngF3ybWeFrLB4dsbag9PfkDOoYB4JEGAAA="
+  "bytes": "H4sIAAAAAAAACl2SO27DMBBEewO+yQjgDr86ZarAuUD6VGlc5DKO21whWFKyhgJGhR7I3eXM/t1/ft9uj/vH8/YJ/8bf4/79fP+6XhiYl1CWQBBcBUREMAtISGARkJFBCigoMK2xYp2ABbiiEIOrCSGM0EsRLmlkBS4tU+EyIQ0uJT4LLB2EAZzHYQTjNA4TmKZHMMMVhBS4tE6FS9yKAa7XmboEgyEGAT2DJKBnQAE9A71SUWFFQEODVQE9g3yAcwZ1z8CEJLikkWVYhtTdMtAjPYMmoEewHoAEObXe/FYy/FbS/dY3scElA3OFS7wbflOsiYZo4KtOOyfQNn8poO+4Ceg7XgT0BJqAnoCcGAt9vKjtGy2NN8OTkG74dGZstEw3Nno9wLbQcokG2nTpHELbDdY6faH1VdtCa+URQhYyQmjXyz+jlzpJdQQAAA=="
  },
  "load": {
   "format": "auto",
@@ -36,57 +31,22 @@
  "columns": [
   {
    "index": 0,
-   "source": "拠点",
-   "name": "拠点",
-   "type": "category",
-   "dtFormat": null
+   "source": "受付日",
+   "name": "受付日",
+   "type": "datetime",
+   "dtFormat": "ymd"
   },
   {
    "index": 1,
-   "source": "人口(万人)",
-   "name": "人口(万人)",
+   "source": "日",
+   "name": "日",
    "type": "number",
    "dtFormat": null
   },
   {
    "index": 2,
-   "source": "椅子の数",
-   "name": "椅子の数",
-   "type": "number",
-   "dtFormat": null
-  },
-  {
-   "index": 3,
-   "source": "苦情の件数",
-   "name": "苦情の件数",
-   "type": "number",
-   "dtFormat": null
-  },
-  {
-   "index": 4,
-   "source": "1万人あたりの椅子",
-   "name": "1万人あたりの椅子",
-   "type": "number",
-   "dtFormat": null
-  },
-  {
-   "index": 5,
-   "source": "1万人あたりの苦情",
-   "name": "1万人あたりの苦情",
-   "type": "number",
-   "dtFormat": null
-  },
-  {
-   "index": 6,
-   "source": "室温",
-   "name": "室温",
-   "type": "number",
-   "dtFormat": null
-  },
-  {
-   "index": 7,
-   "source": "満足度",
-   "name": "満足度",
+   "source": "受付件数",
+   "name": "受付件数",
    "type": "number",
    "dtFormat": null
   }
@@ -94,10 +54,10 @@
  "chart": {
   "chartType": "scatter",
   "chartTypeRight": "line",
-  "x": "室温",
+  "x": "日",
   "ys": [
    {
-    "name": "満足度",
+    "name": "受付件数",
     "right": false
    }
   ],
@@ -111,11 +71,11 @@
   },
   "filters": [
    {
-    "col": "室温",
+    "col": "日",
     "kind": "range",
     "values": null,
     "min": null,
-    "max": 24
+    "max": 15
    }
   ],
   "histogram": {

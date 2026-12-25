@@ -34,7 +34,7 @@ const toDays = [["#col-type-2", "category"], ['[data-y="処理日数"]', true]];
 const toOffice = [["#begin-zero", true], ["#x-col", "窓口"]];
 const toStack = toOffice.concat([byMethod, type("stacked")]);
 const toPie = toStack.concat([["#split-col", ""], ["#x-col", "申請方法"], type("pie")]);
-const S6 = "06-time-series.miru.json", S7 = "07-correlation.miru.json", S7B = "07-spurious.miru.json", S8 = "08-regression.miru.json", S8B = "08-extrapolation.miru.json";
+const S6 = "06-time-series.miru.json", S7 = "07-correlation.miru.json", S7B = "07-spurious.miru.json", S7C = "07-day-of-month.miru.json", S8 = "08-regression.miru.json", S8B = "08-extrapolation.miru.json";
 const y = (name, on) => ['[data-y="' + name + '"]', on];
 // X 軸を変えると種類が折れ線になるので、散布図を選び直す(散布図は集計を使わない)
 const scatterX = (x) => [["#x-col", x], type("scatter")];
@@ -74,7 +74,7 @@ const FIGURES = [
   { file: "07-split.svg", snapshot: S7, steps: [["#show-quadrant", false], byMethod] },
   { file: "07-chairs.svg", snapshot: S7B, steps: [] },
   { file: "07-per-capita.svg", snapshot: S7B, steps: toPerCapita },
-  { file: "07-curve.svg", snapshot: S7B, steps: toPerCapita.concat(scatterX("室温"), [y("1万人あたりの苦情", false), y("満足度", true)]) },
+  { file: "07-curve.svg", snapshot: S7C, steps: [] },
   { file: "08-scatter.svg", snapshot: S8, steps: [] },
   { file: "08-fit.svg", snapshot: S8, steps: [["#show-trend", true], ["#show-corr", true]] },
   { file: "08-partial.svg", snapshot: S8B, steps: [] },

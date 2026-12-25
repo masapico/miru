@@ -1,0 +1,108 @@
+{
+ "format": "miru-project",
+ "version": 1,
+ "savedAt": "2026-01-01T00:00:00.000Z",
+ "source": {
+  "name": "daily.csv",
+  "size": 1141,
+  "sha256": "6b9e0c82f29e90a2aa09e5b1aced6db66f2aa9af17903782aca06c41e65c7fac",
+  "columns": [
+   "受付日",
+   "日",
+   "受付件数"
+  ]
+ },
+ "data": {
+  "encoding": "gzip+base64",
+  "bytes": "H4sIAAAAAAAACl2SO27DMBBEewO+yQjgDr86ZarAuUD6VGlc5DKO21whWFKyhgJGhR7I3eXM/t1/ft9uj/vH8/YJ/8bf4/79fP+6XhiYl1CWQBBcBUREMAtISGARkJFBCigoMK2xYp2ABbiiEIOrCSGM0EsRLmlkBS4tU+EyIQ0uJT4LLB2EAZzHYQTjNA4TmKZHMMMVhBS4tE6FS9yKAa7XmboEgyEGAT2DJKBnQAE9A71SUWFFQEODVQE9g3yAcwZ1z8CEJLikkWVYhtTdMtAjPYMmoEewHoAEObXe/FYy/FbS/dY3scElA3OFS7wbflOsiYZo4KtOOyfQNn8poO+4Ceg7XgT0BJqAnoCcGAt9vKjtGy2NN8OTkG74dGZstEw3Nno9wLbQcokG2nTpHELbDdY6faH1VdtCa+URQhYyQmjXyz+jlzpJdQQAAA=="
+ },
+ "load": {
+  "format": "auto",
+  "encoding": "auto",
+  "sheetName": null,
+  "sheet": null,
+  "header": "yes",
+  "headerRow": null,
+  "dataRow": null,
+  "colNames": [],
+  "tz": "JST",
+  "fyStart": 4
+ },
+ "columns": [
+  {
+   "index": 0,
+   "source": "受付日",
+   "name": "受付日",
+   "type": "datetime",
+   "dtFormat": "ymd"
+  },
+  {
+   "index": 1,
+   "source": "日",
+   "name": "日",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 2,
+   "source": "受付件数",
+   "name": "受付件数",
+   "type": "number",
+   "dtFormat": null
+  }
+ ],
+ "chart": {
+  "chartType": "scatter",
+  "chartTypeRight": "line",
+  "x": "日",
+  "ys": [
+   {
+    "name": "受付件数",
+    "right": false
+   }
+  ],
+  "agg": "none",
+  "aggRight": "none",
+  "bucket": "raw",
+  "split": null,
+  "range": {
+   "from": null,
+   "to": null
+  },
+  "filters": [],
+  "histogram": {
+   "rule": "auto",
+   "value": null,
+   "yMode": "count",
+   "start": null,
+   "cumulative": false,
+   "mean": false,
+   "median": false
+  },
+  "display": {
+   "tz": "JST",
+   "calendar": "gregorian"
+  },
+  "labels": {
+   "title": "",
+   "subtitle": "",
+   "xTitle": "",
+   "yTitle": "",
+   "y2Title": "",
+   "note": "",
+   "source": "架空のデータ"
+  },
+  "legend": "top",
+  "beginAtZero": false,
+  "showPoints": false,
+  "gapFactor": 3,
+  "analysis": {
+   "quadrant": false,
+   "correlation": true,
+   "regression": false
+  },
+  "colors": {},
+  "annotations": [],
+  "beforeHist": null
+ }
+}

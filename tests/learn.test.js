@@ -105,6 +105,14 @@ test("教材のデータは生成スクリプトの出力と一致する", () =>
   }
 });
 
+test("日ごとの受付件数の合計は、月次の申請件数と一致する", () => {
+  const read = (f) => fs.readFileSync(path.join(LEARN, "data", f), "utf8").trim().split(/\r?\n/).slice(1).map((l) => l.split(","));
+  const totals = {};
+  for (const [date, , n] of read("daily.csv")) totals[date.slice(0, 7)] = (totals[date.slice(0, 7)] || 0) + Number(n);
+  assert.deepStrictEqual(Object.keys(totals), ["2025-06", "2025-07", "2025-08"]);
+  for (const [ym, n] of read("monthly.csv")) if (ym in totals) assert.strictEqual(totals[ym], Number(n), ym);
+});
+
 test("スナップショットは警告なく読め、同梱データが learn/data と一致する", async () => {
   assert.deepStrictEqual(list("snapshots", ".miru.json").sort(), SNAPSHOTS.map((s) => s.file).sort());
   for (const spec of SNAPSHOTS) {

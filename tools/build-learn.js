@@ -104,7 +104,6 @@ function monthly() {
 
 /**
  * 椅子の数と苦情の件数は、どちらも人口に比例させる(互いには関係がない = 擬相関)。
- * 満足度は室温 24 ℃ 前後で最も高い山なりにする(関係はあるが相関係数は 0 に近い)。
  */
 function offices() {
   const r = rng(48);
@@ -113,11 +112,40 @@ function offices() {
     const pop = Math.round((2 + 28 * r.next() ** 1.5) * 10) / 10; // 万人
     const chairs = Math.max(4, Math.round(pop * (3 + r.normal() * 0.45)));
     const claims = Math.max(1, Math.round(pop * (2 + r.normal() * 0.35)));
-    const temp = Math.round((18 + (12 * i) / 39 + r.normal() * 0.3) * 10) / 10;
-    const sat = Math.round(clamp(4.4 - 0.045 * (temp - 24) ** 2 + r.normal() * 0.13, 1, 5) * 100) / 100;
-    rows.push([pop, chairs, claims, Math.round((chairs / pop) * 100) / 100, Math.round((claims / pop) * 100) / 100, temp, sat]);
+    r.normal(); r.normal(); // 使わない乱数。外すと以降の行の値が変わり、本文の数値と合わなくなる
+    rows.push([pop, chairs, claims, Math.round((chairs / pop) * 100) / 100, Math.round((claims / pop) * 100) / 100]);
   }
-  return toCsv(["拠点", "人口(万人)", "椅子の数", "苦情の件数", "1万人あたりの椅子", "1万人あたりの苦情", "室温", "満足度"], rows.map((o, i) => ["拠点" + pad(i + 1, 2)].concat(o)));
+  return toCsv(["拠点", "人口(万人)", "椅子の数", "苦情の件数", "1万人あたりの椅子", "1万人あたりの苦情"], rows.map((o, i) => ["拠点" + pad(i + 1, 2)].concat(o)));
+}
+
+/* ---------- daily.csv: 2025 年 6〜8 月の日ごとの受付件数 ---------- */
+
+/**
+ * 月初と月末に多く、16 日ごろに最も少ない(関係はあるが、月の日と件数の相関係数は 0 に近い)。
+ * 月ごとの合計は monthly.csv の申請件数に一致させる。土日・祝日は受付がない。
+ */
+function daily() {
+  const r = rng(20250606);
+  const holidays = ["2025-07-21", "2025-08-11"];
+  const rows = [];
+  for (const line of monthly().split(/\r?\n/).filter((l) => /^2025-0[678],/.test(l))) {
+    const [ym, total] = line.split(",");
+    const [year, month] = ym.split("-").map(Number);
+    const days = [];
+    for (let d = 1; d <= new Date(Date.UTC(year, month, 0)).getUTCDate(); d++) {
+      const date = ym + "-" + pad(d, 2);
+      if (new Date(date).getUTCDay() % 6 === 0 || holidays.includes(date)) continue;
+      days.push({ date, d, w: 10 + 0.085 * (d - 16) ** 2 + r.normal() * 1.5 });
+    }
+    const scale = Number(total) / days.reduce((s, o) => s + o.w, 0);
+    let sum = 0, done = 0; // 累計を丸めた差を件数にすると、合計が月の件数に一致する
+    for (const o of days) {
+      sum += o.w * scale;
+      rows.push([o.date, o.d, Math.round(sum) - done]);
+      done = Math.round(sum);
+    }
+  }
+  return toCsv(["受付日", "日", "受付件数"], rows);
 }
 
 /* ---------- calls.csv: 演習用の電話対応の記録 ---------- */
@@ -158,7 +186,7 @@ function toCsv(header, rows) {
 
 /* ---------- 教材の一覧 ---------- */
 
-const DATA = { "requests.csv": requests, "monthly.csv": monthly, "offices.csv": offices, "calls.csv": calls };
+const DATA = { "requests.csv": requests, "monthly.csv": monthly, "offices.csv": offices, "daily.csv": daily, "calls.csv": calls };
 
 const COLORS = { 電子: "#3460fb", 紙: "#fb5b01" }; // chart-view.js の PALETTE の 1・2 番目
 // 円グラフの色は並び順で決まるので、ほかの図の電子・紙と同じ色を指定しておく
@@ -215,16 +243,21 @@ const SNAPSHOTS = [
     chart: { chartType: "scatter", x: "椅子の数", ys: [{ name: "苦情の件数" }], analysis: { correlation: true }, labels: SOURCE },
   },
   {
+    file: "07-day-of-month.miru.json",
+    data: "daily.csv",
+    chart: { chartType: "scatter", x: "日", ys: [{ name: "受付件数" }], analysis: { correlation: true }, labels: SOURCE },
+  },
+  {
     file: "08-regression.miru.json",
     data: "monthly.csv",
     chart: { chartType: "scatter", x: "申請件数", ys: [{ name: "作業時間" }], labels: SOURCE },
   },
   {
     file: "08-extrapolation.miru.json",
-    data: "offices.csv",
+    data: "daily.csv",
     chart: {
-      chartType: "scatter", x: "室温", ys: [{ name: "満足度" }], analysis: { regression: true, correlation: true },
-      filters: [{ col: "室温", kind: "range", min: null, max: 24 }], labels: SOURCE,
+      chartType: "scatter", x: "日", ys: [{ name: "受付件数" }], analysis: { regression: true, correlation: true },
+      filters: [{ col: "日", kind: "range", min: null, max: 15 }], labels: SOURCE,
     },
   },
 ];
