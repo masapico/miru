@@ -5,6 +5,9 @@
  *
  * データはすべて架空のもので、固定のシードの擬似乱数から作る(何度実行しても同じ CSV になる)。
  * データを変えると本文の数値も変わるので、実行した後は node --test tests/learn.test.js で本文と照合する。
+ *
+ * スナップショットは learn/snapshots/ に書き出し、教材のページの <a data-snapshot="ファイル名"> の href にも埋め込む。
+ * ページを file:// で開くと、ファイルへのリンクは download 属性が効かず JSON が表示されてしまうため(data: なら保存される)。
  */
 "use strict";
 const fs = require("node:fs");
@@ -111,15 +114,33 @@ async function snapshot(spec, csv) {
   return J.serialize(J.parse(J.serialize(raw)).project) + "\n";
 }
 
+const dataUrl = (text) => "data:application/json;base64," + Buffer.from(text, "utf8").toString("base64");
+
+/** 教材のページの保存リンクに、スナップショットを埋め込む */
+function embedSnapshots(texts) {
+  for (const name of fs.readdirSync(LEARN).filter((f) => f.endsWith(".html"))) {
+    const file = path.join(LEARN, name);
+    const before = fs.readFileSync(file, "utf8");
+    const after = before.replace(/(<a data-snapshot="([^"]+)"[^>]* href=")[^"]*"/g, (m, head, snap) => {
+      if (!texts[snap]) throw new Error(name + ": スナップショット " + snap + " がありません");
+      return head + dataUrl(texts[snap]) + '"';
+    });
+    if (after !== before) fs.writeFileSync(file, after);
+  }
+}
+
 async function main() {
   const csv = {};
   for (const name of Object.keys(DATA)) {
     csv[name] = DATA[name]();
     fs.writeFileSync(path.join(LEARN, "data", name), csv[name]);
   }
+  const texts = {};
   for (const spec of SNAPSHOTS) {
-    fs.writeFileSync(path.join(LEARN, "snapshots", spec.file), await snapshot(spec, csv[spec.data]));
+    texts[spec.file] = await snapshot(spec, csv[spec.data]);
+    fs.writeFileSync(path.join(LEARN, "snapshots", spec.file), texts[spec.file]);
   }
+  embedSnapshots(texts);
   console.log("データ " + Object.keys(DATA).length + " 件、スナップショット " + SNAPSHOTS.length + " 件を作りました");
 }
 

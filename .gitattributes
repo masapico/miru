@@ -7,3 +7,4 @@
 /tools export-ignore
 # スナップショットに同梱したデータ・記録したハッシュと一致させるため、改行を変換しない
 /learn/data/* -text
+/learn/snapshots/* -text

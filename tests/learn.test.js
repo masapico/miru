@@ -102,7 +102,8 @@ test("リンク・画像の参照先があり、外部の読み込みやスク�
   for (const { name, html } of pages) {
     assert.doesNotMatch(html, /<script|\son[a-z]+=|https?:\/\//i, name);
     assert.match(html, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'/, name);
-    for (const m of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
+    for (const m of html.matchAll(/\s(?:href|src)="([^"]*)"/g)) {
+      if (m[1].startsWith("data:")) continue; // スナップショットの保存リンク(別のテストで調べる)
       const [file, hash] = m[1].split("#");
       const full = file ? path.join(LEARN, file) : path.join(LEARN, name);
       assert.ok(fs.existsSync(full), name + ": " + m[1] + " がありません");
@@ -114,6 +115,23 @@ test("リンク・画像の参照先があり、外部の読み込みやスク�
   const images = list("images", ".svg").sort();
   assert.deepStrictEqual(images, FIGURES.map((f) => f.file).sort());
   assert.deepStrictEqual(images.filter((f) => !used.has(f)), [], "使っていない図");
+});
+
+test("スナップショットの保存リンクは learn/snapshots と同じ内容で、目次と章のページにある", () => {
+  const linked = {};
+  for (const { name, html } of pages) {
+    for (const [a] of html.matchAll(/<a data-snapshot=[^>]*>/g)) {
+      const file = /data-snapshot="([^"]+)"/.exec(a)[1];
+      assert.ok(a.includes('download="' + file + '"'), name + ": download のファイル名が違います");
+      const m = /href="data:application\/json;base64,([^"]+)"/.exec(a);
+      assert.ok(m, name + ": " + file + " が埋め込まれていません(node tools/build-learn.js を実行する)");
+      const text = Buffer.from(m[1], "base64").toString("utf8");
+      assert.ok(text === fs.readFileSync(path.join(LEARN, "snapshots", file), "utf8"), name + ": " + file + " の内容が古い");
+      (linked[file] = linked[file] || new Set()).add(name === "index.html" ? "index" : "chapter");
+    }
+    assert.ok(!/href="snapshots\//.test(html), name + ": スナップショットへの直接のリンクは file:// で保存できません");
+  }
+  for (const s of SNAPSHOTS) assert.deepStrictEqual([...(linked[s.file] || [])].sort(), ["chapter", "index"], s.file);
 });
 
 test("許諾の要る検定の名称を使わない", () => {
