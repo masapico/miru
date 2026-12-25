@@ -78,6 +78,79 @@ function requests() {
     rows.map((o, i) => ["R" + pad(i + 1, 4), o.day.toISOString().slice(0, 10), o.code, o.office, o.kind, o.method, o.docs, o.days, o.satisfaction]));
 }
 
+/* ---------- monthly.csv: 4 年度分の月次 ---------- */
+
+/**
+ * 申請件数は、ゆるやかな増加 + 年度の変わり目に多い季節変動。2024 年 10 月はシステム停止で落ち込む。
+ * 移動平均(直近 12 か月)・指数(2022 年 4 月 = 100)・前年同月比は、Miru で計算できないので列に入れておく。
+ */
+function monthly() {
+  const r = rng(20220401);
+  const season = [55, -10, 0, -15, -45, -10, 5, -15, -30, -20, 5, 80]; // 4 月から
+  const n = [];
+  for (let i = 0; i < 48; i++) n.push(Math.round(300 + i * 2 + season[i % 12] + r.normal() * 9 - (i === 30 ? 110 : 0)));
+  const round1 = (v) => Math.round(v * 10) / 10;
+  const rows = n.map((v, i) => [
+    new Date(Date.UTC(2022, 3 + i, 1)).toISOString().slice(0, 7), v,
+    i >= 11 ? round1(n.slice(i - 11, i + 1).reduce((a, b) => a + b, 0) / 12) : "",
+    round1((v / n[0]) * 100),
+    i >= 12 ? round1((v / n[i - 12] - 1) * 100) : "",
+    Math.round(80 + v * 0.5 + r.normal() * 11),
+  ]);
+  return toCsv(["年月", "申請件数", "移動平均", "指数", "前年同月比", "作業時間"], rows);
+}
+
+/* ---------- offices.csv: 40 の拠点 ---------- */
+
+/**
+ * 椅子の数と苦情の件数は、どちらも人口に比例させる(互いには関係がない = 擬相関)。
+ * 満足度は室温 24 ℃ 前後で最も高い山なりにする(関係はあるが相関係数は 0 に近い)。
+ */
+function offices() {
+  const r = rng(48);
+  const rows = [];
+  for (let i = 0; i < 40; i++) {
+    const pop = Math.round((2 + 28 * r.next() ** 1.5) * 10) / 10; // 万人
+    const chairs = Math.max(4, Math.round(pop * (3 + r.normal() * 0.45)));
+    const claims = Math.max(1, Math.round(pop * (2 + r.normal() * 0.35)));
+    const temp = Math.round((18 + (12 * i) / 39 + r.normal() * 0.3) * 10) / 10;
+    const sat = Math.round(clamp(4.4 - 0.045 * (temp - 24) ** 2 + r.normal() * 0.13, 1, 5) * 100) / 100;
+    rows.push([pop, chairs, claims, Math.round((chairs / pop) * 100) / 100, Math.round((claims / pop) * 100) / 100, temp, sat]);
+  }
+  return toCsv(["拠点", "人口(万人)", "椅子の数", "苦情の件数", "1万人あたりの椅子", "1万人あたりの苦情", "室温", "満足度"], rows.map((o, i) => ["拠点" + pad(i + 1, 2)].concat(o)));
+}
+
+/* ---------- calls.csv: 演習用の電話対応の記録 ---------- */
+
+/**
+ * 待ち時間は昼(12・13 時台)に長く、右に裾が長い。満足度は待つほど下がる。
+ * 満足度は電話の後の任意のアンケートで、長く待った人ほど答えやすい(回答者だけを見ると偏る)。
+ */
+function calls() {
+  const r = rng(20260105);
+  const hours = [[9, 12], [10, 20], [11, 14], [12, 13], [13, 19], [14, 11], [15, 9], [16, 8]];
+  const kinds = [["書き方の相談", 34], ["進み具合の確認", 30], ["必要書類の確認", 22], ["その他", 14]];
+  const talk = { 書き方の相談: [11, 3], 進み具合の確認: [4, 1.3], 必要書類の確認: [6, 1.8], その他: [7, 2.5] };
+  const slow = { 10: 4, 12: 10, 13: 9 };
+  const start = Date.UTC(2026, 0, 5);
+  const slots = hours.map(([h]) => ({ day: start, h })); // 初日に全部の時間帯を置き、グラフの並びを時刻の順にする
+  while (slots.length < 320) {
+    const day = start + r.int(1, 81) * 864e5;
+    if (new Date(day).getUTCDay() % 6 === 0) continue;
+    slots.push({ day, h: r.pick(hours) });
+  }
+  slots.sort((a, b) => a.day - b.day || a.h - b.h);
+  return toCsv(["受付日", "時間帯", "用件", "待ち時間", "対応時間", "満足度"], slots.map(({ day, h }) => {
+    const kind = r.pick(kinds);
+    const mean = slow[h] || 2.5;
+    const wait = Math.min(45, Math.round(mean * 0.4 - Math.log(1 - r.next()) * mean * 0.6));
+    const minutes = Math.max(1, Math.round(talk[kind][0] + r.normal() * talk[kind][1]));
+    const sat = clamp(Math.round(4.6 - wait * 0.14 + r.normal() * 0.6), 1, 5);
+    const answered = r.next() < (wait >= 10 ? 0.7 : 0.25);
+    return [new Date(day).toISOString().slice(0, 10), h + "時台", kind, wait, minutes, answered ? sat : ""];
+  }));
+}
+
 /** Excel でも文字化けせずに開けるよう、BOM 付き UTF-8・CRLF にする */
 function toCsv(header, rows) {
   return "\uFEFF" + [header].concat(rows).map((r) => r.join(",")).join("\r\n") + "\r\n";
@@ -85,7 +158,7 @@ function toCsv(header, rows) {
 
 /* ---------- 教材の一覧 ---------- */
 
-const DATA = { "requests.csv": requests };
+const DATA = { "requests.csv": requests, "monthly.csv": monthly, "offices.csv": offices, "calls.csv": calls };
 
 const COLORS = { 電子: "#3460fb", 紙: "#fb5b01" }; // chart-view.js の PALETTE の 1・2 番目
 // 円グラフの色は並び順で決まるので、ほかの図の電子・紙と同じ色を指定しておく
@@ -125,6 +198,34 @@ const SNAPSHOTS = [
     file: "05-comparing-groups.miru.json",
     data: "requests.csv",
     chart: { chartType: "bar", x: "窓口", ys: [{ name: "処理日数" }], agg: "avg", labels: SOURCE },
+  },
+  {
+    file: "06-time-series.miru.json",
+    data: "monthly.csv",
+    chart: { chartType: "line", x: "年月", ys: [{ name: "申請件数" }], showPoints: true, labels: SOURCE },
+  },
+  {
+    file: "07-correlation.miru.json",
+    data: "requests.csv",
+    chart: { chartType: "scatter", x: "書類数", ys: [{ name: "処理日数" }], analysis: { quadrant: true, correlation: true }, labels: SOURCE },
+  },
+  {
+    file: "07-spurious.miru.json",
+    data: "offices.csv",
+    chart: { chartType: "scatter", x: "椅子の数", ys: [{ name: "苦情の件数" }], analysis: { correlation: true }, labels: SOURCE },
+  },
+  {
+    file: "08-regression.miru.json",
+    data: "monthly.csv",
+    chart: { chartType: "scatter", x: "申請件数", ys: [{ name: "作業時間" }], labels: SOURCE },
+  },
+  {
+    file: "08-extrapolation.miru.json",
+    data: "offices.csv",
+    chart: {
+      chartType: "scatter", x: "室温", ys: [{ name: "満足度" }], analysis: { regression: true, correlation: true },
+      filters: [{ col: "室温", kind: "range", min: null, max: 24 }], labels: SOURCE,
+    },
   },
 ];
 
@@ -202,16 +303,17 @@ async function snapshot(spec, csv) {
   return J.serialize(J.parse(J.serialize(raw)).project) + "\n";
 }
 
-const dataUrl = (text) => "data:application/json;base64," + Buffer.from(text, "utf8").toString("base64");
+const dataUrl = (type, text) => "data:" + type + ";base64," + Buffer.from(text, "utf8").toString("base64");
 
-/** 教材のページの保存リンクに、スナップショットを埋め込む */
-function embedSnapshots(texts) {
+/** 教材のページの保存リンクに、スナップショット(data-snapshot)とデータ(data-csv)を埋め込む */
+function embedFiles(texts, csv) {
   for (const name of fs.readdirSync(LEARN).filter((f) => f.endsWith(".html"))) {
     const file = path.join(LEARN, name);
     const before = fs.readFileSync(file, "utf8");
-    const after = before.replace(/(<a data-snapshot="([^"]+)"[^>]* href=")[^"]*"/g, (m, head, snap) => {
-      if (!texts[snap]) throw new Error(name + ": スナップショット " + snap + " がありません");
-      return head + dataUrl(texts[snap]) + '"';
+    const after = before.replace(/(<a data-(snapshot|csv)="([^"]+)"[^>]* href=")[^"]*"/g, (m, head, kind, target) => {
+      const text = (kind === "csv" ? csv : texts)[target];
+      if (!text) throw new Error(name + ": " + target + " がありません");
+      return head + dataUrl(kind === "csv" ? "text/csv" : "application/json", text) + '"';
     });
     if (after !== before) fs.writeFileSync(file, after);
   }
@@ -229,7 +331,7 @@ async function main() {
     texts[spec.file] = await snapshot(spec, csv[spec.data]);
     fs.writeFileSync(path.join(LEARN, "snapshots", spec.file), texts[spec.file]);
   }
-  embedSnapshots(texts);
+  embedFiles(texts, csv);
   console.log("データ " + Object.keys(DATA).length + " 件、スナップショット " + SNAPSHOTS.length + " 件を作りました");
 }
 

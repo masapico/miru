@@ -1,0 +1,132 @@
+{
+ "format": "miru-project",
+ "version": 1,
+ "savedAt": "2026-01-01T00:00:00.000Z",
+ "source": {
+  "name": "monthly.csv",
+  "size": 1532,
+  "sha256": "99ad3b64c2ca4b50bed22f663fcee0eff17d40b9bbdffb8dd8d8a6a97d1a4816",
+  "columns": [
+   "年月",
+   "申請件数",
+   "移動平均",
+   "指数",
+   "前年同月比",
+   "作業時間"
+  ]
+ },
+ "data": {
+  "encoding": "gzip+base64",
+  "bytes": "H4sIAAAAAAAAClVUS4odRxDcC3STmKLyV1l1PW8kIRkMlgyG8dJ4YYwNEoJhELqM3pO08hVMZL9qxpte5DciMqr/ffx8efhwvX+Jr2/ff/vz9ZfHj9d3/+DrH4+X1+8uD+8vv73A9c0Lxi6vfrw8fLj89OZ6//L691t8+XR//f2v668/fP/l5+fPtKvedYfZAKR3QNV3OKDpwJQWgIru+ICpACsqbmc8oTOBGc1Znzs+oUOBnIzGji6YdGBps6fTpcN6AKs31ttGIwJdAcxs/5sjCp2ztibRH1vtrgtMpOYPzjnjCnMh2YOW2U4YbDlBNYNIFqyUnXXYJGRvEyLBLz9PKgImAyazGZYzbVAdO03VZqUnVrYBbQqNvvMJk6Sy1U4MvcVJ1ErGFJhqE8zeEtYcKnPnF0wDpsYBoyUIVX33U1hT1rSBRRSzLajvfqFg7CfzZW1iVP8WTthrMOtNOV8gxeCmrJfiRisR4FrNkQQYsvNU3ipPcqzqlGGMXWBwS5iVuta5ordFP+wKh1NII0ZRWsS5I88dcYhg85BASSHmzg7YMJhzqvTJ8QmNtfMJ80WUbUC6VVUTqJ0V8xDBs62bCIsi+CkC251jWhRJR9kkNgXp1Bzm2gJJme+UTpG5OfAQQa2iUByGK5y2KxQWAfNZStL568kto07hUSi0UNAsdpoh6hYZsJCaLrQEC7LvAoMTZmjdorpbwLrvAoerw6KsqqNpnWLfKuoUYbAYRSPoWp47chcM2GLBooySIBtdZzphgwfrpSTN6iQZJ8RZvy0bUgs6/GlyMVHnlk4fHr0bHB9DUgOrx04bRIfmXi5Hq+XxECeMNjjVqQOw3W8Huut15CM/Sv/hlLigkRh/lvuCo/Qn98wb93qrNyOOUj8nLBf7nQ+Gbjbpz5/9B0eso5b8BQAA"
+ },
+ "load": {
+  "format": "auto",
+  "encoding": "auto",
+  "sheetName": null,
+  "sheet": null,
+  "header": "yes",
+  "headerRow": null,
+  "dataRow": null,
+  "colNames": [],
+  "tz": "JST",
+  "fyStart": 4
+ },
+ "columns": [
+  {
+   "index": 0,
+   "source": "年月",
+   "name": "年月",
+   "type": "datetime",
+   "dtFormat": "ym"
+  },
+  {
+   "index": 1,
+   "source": "申請件数",
+   "name": "申請件数",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 2,
+   "source": "移動平均",
+   "name": "移動平均",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 3,
+   "source": "指数",
+   "name": "指数",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 4,
+   "source": "前年同月比",
+   "name": "前年同月比",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 5,
+   "source": "作業時間",
+   "name": "作業時間",
+   "type": "number",
+   "dtFormat": null
+  }
+ ],
+ "chart": {
+  "chartType": "line",
+  "chartTypeRight": "line",
+  "x": "年月",
+  "ys": [
+   {
+    "name": "申請件数",
+    "right": false
+   }
+  ],
+  "agg": "none",
+  "aggRight": "none",
+  "bucket": "raw",
+  "split": null,
+  "range": {
+   "from": null,
+   "to": null
+  },
+  "filters": [],
+  "histogram": {
+   "rule": "auto",
+   "value": null,
+   "yMode": "count",
+   "start": null,
+   "cumulative": false,
+   "mean": false,
+   "median": false
+  },
+  "display": {
+   "tz": "JST",
+   "calendar": "gregorian"
+  },
+  "labels": {
+   "title": "",
+   "subtitle": "",
+   "xTitle": "",
+   "yTitle": "",
+   "y2Title": "",
+   "note": "",
+   "source": "架空のデータ"
+  },
+  "legend": "top",
+  "beginAtZero": false,
+  "showPoints": true,
+  "gapFactor": 3,
+  "analysis": {
+   "quadrant": false,
+   "correlation": false,
+   "regression": false
+  },
+  "colors": {},
+  "annotations": [],
+  "beforeHist": null
+ }
+}

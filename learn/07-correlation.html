@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>7. 相関 | Miru で学ぶ統計の基礎</title>
+<link rel="stylesheet" href="../vendor/dads/global.css">
+<link rel="stylesheet" href="../vendor/dads/components/table/table.css">
+<link rel="stylesheet" href="../vendor/dads/components/accordion/accordion.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="learn.css">
+</head>
+<body>
+<a class="app-skip-link" href="#main">本文へ移動</a>
+<header class="app-header">
+  <div class="learn-container app-header__inner">
+    <div>
+      <p class="app-header__lead">Miru で学ぶ統計の基礎</p>
+      <h1 class="app-header__title">7. 相関</h1>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="learn-container learn-main">
+  <nav class="learn-nav" aria-label="教材"><a href="index.html">目次へ戻る</a><a href="../index.html" target="_blank" rel="noopener">Miru を開く(別のタブ)</a></nav>
+
+  <p class="learn-question">書類が多い申請ほど、処理に時間がかかるのか。</p>
+  <p>この章を終えると、次のことができるようになります。</p>
+  <ul>
+      <li>散布図と相関係数で、2 つの量の関係を説明する</li>
+      <li>相関係数だけでは分からないことを散布図で見つける</li>
+      <li>相関があっても、原因とは限らないことを説明する</li>
+    </ul>
+
+  <section aria-labelledby="h-try">
+    <h2 id="h-try">やってみる</h2>
+    <p>前半は申請の明細を、後半は 40 の拠点のデータを使います。</p>
+    <div class="learn-try">
+      <p><strong>準備</strong>: <a data-snapshot="07-correlation.miru.json" download="07-correlation.miru.json" href="data:application/json;base64,ewogImZvcm1hdCI6ICJtaXJ1LXByb2plY3QiLAogInZlcnNpb24iOiAxLAogInNhdmVkQXQiOiAiMjAyNi0wMS0wMVQwMDowMDowMC4wMDBaIiwKICJzb3VyY2UiOiB7CiAgIm5hbWUiOiAicmVxdWVzdHMuY3N2IiwKICAic2l6ZSI6IDE4NTY3LAogICJzaGEyNTYiOiAiNWM3OWFjZTc4ZWFlNWEwMzFkNzk4ZTJhMzQ1MzNlYzk0MTllMTU5YTQzNjY0ZGEyMWIwZWU2OWIzODIxYTBmNSIsCiAgImNvbHVtbnMiOiBbCiAgICLlj5fku5jnlarlj7ciLAogICAi5Y+X5LuY5pelIiwKICAgIueqk+WPo+OCs+ODvOODiSIsCiAgICLnqpPlj6MiLAogICAi55Sz6KuL5Yy65YiGIiwKICAgIueUs+iri+aWueazlSIsCiAgICLmm7jpoZ7mlbAiLAogICAi5Yem55CG5pel5pWwIiwKICAgIua6gOi2s+W6piIKICBdCiB9LAogImRhdGEiOiB7CiAgImVuY29kaW5nIjogImd6aXArYmFzZTY0IiwKICAiYnl0ZXMiOiAiSDRzSUFBQUFBQUFBQ3BWYzNhcG10dzI5TC9STjlvQWwrVysvUnArb05KQTJOR1VDN1dSYUJncWx5VnlrcEFSbWFOTkpJUStUbkRPVHE3eEMyZCsyTEd0YjhuZDYrY0dTait3bFMvS3k5L241dSs4Zm5yLzg4YnMvdjMveDFjUHpmMi9uajhlWFgyN3Z2L3Jqdy9PLy8vQ2JOejk4OU44ZlB2cWsvZDdlLytuTmgzLzgvdUhUZHcrLys3ajllUHo4UDQ5dlhteVByNzc5Nlc5L2ZYenh6ZmJ3MjlmdlAvdjQ4ZVdYeDQvSGQ3Lys4SzgzRCs5ZS8vSVh2d29od0lZQjA3TVFud1hZSU9EMjhPbkw3Zkh6Yno2OGZyNjlmL3VYcld3UU56cXh1TUQrOU9xN2g2OC8yOUpHV3pyUkpHamNJTUQyNDdkZlAzenh6KzN4MWR2SHo3OWhnN2dSRHgrMUFXMFBmN2dPWDdmSzZDVG9YZEJxN0xTbExaN28zTkVReFBVVGZVd3pib0E4Y3RGWWNWeTVrbVdtMVROUTNzQkc3TTB1QnVETUZQdndFRXkwR2h2N1RFRUloWFJGSHpPbHZvUWdmRUsydUk4YkFHT0ZUU2g5MkljdlBubDg5ZmFHaFEzU2hpZFdpSVI2bmQ0bHBrQm9SRERXN3ZRWU9FWWdhL2cwdXpnTUxUd2kranltTGZKQzF5Y1p4Q091VGdQaEVja25QbmR5VUtqRTZGQkpuWGdVS2pFWi92UzRiWVBqR3Q2MzBNNEd3aWtlUE1YdHc1ZmZUNVBON0kyd2lydkRWRHlDb0EyZU5OeE9Gb1hSd2l0TiszUGFQMWdXNk1NUGxEa3lwK25NV2QzcklYU2p4QmZ1QWsvWEpUbXdXZGFiZ21DenY5NWx5MndBMnNEYWI1eUVDQVc3T3lsQ0lwZElvNit6N0dSMjMyTTNBSFRXbXdTZE5OcVpLWFdDS0hzR3doRkljcUh5cFBGeGl6eStzQXJSeWpEcFNBTU51MnZzdE9xcEIwc1VSdTNjaVJJcEVUUjJpcFRZdlkzQ0pTNEtpdVNWU05wQUpkdWhicmJoaGN0YlRwdzhJZG1WVVpqRVJWR0dvNkNjQnRreDBON0kzb3pDSmVaMTJXOEc5VWtHZzB0Q0tCYmZnSTRLZlROSVF1c3R6MWs1NEpoYkd6K0JobHU5UXVDaEIycjliZG9kSVkxdVRJM3hWZHVxSkNZMVB3dmtEQ3gxSlNVTGZaMWVjeUpyck1Nb2RvSlNFWU5vZVUyU3RsTFZXRHR5ZVdPay9mN0l2Q2R5RUd6eVdaZTJLWU1ZTEFPUkMxeEdNZkE2eXRoVGJpYU5WcjczRU96ZUM1MnJGcEY2cmNqSk03Z1VGNjZnV1doOVdvN09SUnVjRXhoaVptaTdjbjNTNEZLUXNqQUxVMEIyVjdoVEswR2pyYXJic2FDeFZsTlVOaWdNRjFMQkt0SnRvbHlKQ21tNFhSYzV4TXJBYW5HV2tMZGRHUWl0Vm0wQjJVVWxMN0JUb0plQnlOM0tWOGQyYWExNXFScnJMQWZ6WG9UR1d5R2FKb2pIMHAzeFZJVkVYT1FWMktENVhZWEpXelBzR0VqRVZ0UUdWa3VaKzVhclFpVk94WHdJd1lZV0t0SHN6YW9FU1JVcXpRSjBzc2xwcGVZMWVxZ1NiWnJDSnkxeWhiUUx0WG9HVGlOYW1kWnlhWXF2QnJ6eWV4QURiNE9tdGpvN2FLeHphdUdhdUtQQWhkUzVGcDFUM1VuUVpaV0l1amZ4U1FhNTA3VW56OENKbkQyTGdiV2xCbUdrTFdaeERJWjlWV1FQN3JYRFhiRWd5Z0x0OTlHWkd4SUl3aXRFNXdUWTB4MEVZZmFXSE8wZDFZSU1naEFMeTVWUGJFRGF3TTU2eUdnaEZxeW03cG85SUtTMVFlOWs4SVFMclFoT0YxZ1lLNHlpMTZ6MXJnZEMxZWdwMWVTZVZDSHNHanNsNENSWUVESnhJck5ySTZmSEFCcnI5V2tuOFNCVTNsS3BWUlZUbngrUVJrOWRYWlJWQm1FUko2bG9TSFJ0NUtUUmEwRUVRQ2lrc0ZCYnpyMEFRaUtCMDlCRlFWZU5kdFFRWURqeldFZnBWTWxueU54MGthaU9QZlJWRHp1bjJDVWlqWjIyZTBPalJqdGlHeFBaOWFFNnBtWWRxTHdlWFIycVozcytiUmNTWHJvMDFMRFRhZVYyd0dyWUxOaUZ5TkxQbjlDMW9XYXc3RHloeTBOVlNUTGlkdTVkR2VEQTRhSXk5SU1xVUhpU0FZbUJzT25LSnRKeEFhRUQ5MlpMUWlpUU5kdTkxMldncUxHMkw3WEZMQW1sRUoyZG1ZL0I0WVJuRFovMG01c2sxNFlXUW1FaGEzYXRIMGc0QlN0TFhBOHJRRUlzZU1vbVNrakdvT0dUODdVZlB5QUtvMXI2VVQwMDh4T0YwRm5kSHM2VURVMGE3Y1pqNnhNaENxV0l6cjdycmlTTmRWSXQ3N29vaE00VlFpdG5FSXZHM211WUlBcWhwa0owcHBlZGh4YzJzVGc5VGQ1S1c1TWtaTnBpRHdqeGFTQnpHU2VuSTEwYjJzK2NiNG1VZldnUzdIVDNwVFVuNk5KUXcxb1Q3T29OZEdsb2R6UVc2TW9YZEdsb3Yyb3NsOVhqQ3RHbG9mMStKdS9TMFA0c2VQMFhTSkhvMmxDRFc1SVdCM2JYaGhyV09oaEtOOU9Gb2QyWDFnc0xjWkJSbysxQzM5SENJeXhPVnYzc0JsbklYR1czd1NCcEE0dFBybGhaK0FSLzQvUW1KWmMxZktnbmJiWkM2ZGl4VytjOHlMdkdHbDBoY2o5ZGhFK296cGxRdkNpZzBZc0NjUzVoRVVxSEJLNURxdzh1aEs3dUJQdHhFRXBjRy9TK3FZMmZQTGlaZ29vd3VoSlp1cWdKcFdnRFQ2QnV3d3VoYUNZTEhEd1hRaGY2Q3A4ZGE5RG9hZVF1M0VBVlBuRjVyOGFGc0tJMldJcndVQWRHVGJtTXBBcldxTEhXSE9HSThUTnVXUmlDY0gzeU1IS1BYS2xZR1RyZ25sSnlYRTYxWlNrYWJXa3dYR0paRVRxd3BwcEZHKzgxMW9JWTZxUmxhSEJXZ2c2NHVZMUY4Z1JXZ2k1WTYzMEJzQXpFV0h1bHVWRm1HZWhBTDg3eTNDaXpDRFRCdlJaeUg0aDBMbXBrbHNMaTBGVHIvZGoxS05pTGhkWk5RZUsxRmhiSDYwanJNaHAyb2RIVXVZZlNmWE1FUTlBRzNnVlRPdEdnMFF0dEFZTlFxWVVmODI0QmczQzV2bUZFTm9qYXdINzVFOWx6b1JLOWs4bk96U09Hck5IV2ttZkdGbS9rU2FkdEJ2WE80QU5VNkVSckRZZkR3STEvaEtBTnJLdHJZS3lRdVJLWWdTc3NBbW9EZy8zTVVOTFE1Yk1zQktHU3pOZG5vdVlnSkkxMXJpNDRTbGo4QVZDQ2hOcG9IVnNFNndtYnZhTkdsbjRPdEs5VHRzS0hyUHd3Mm4zYndPeXcvQU53M3Z4TjNZblVKMlQ1aDdFTGpiVVpvQmdzejR6OUw1QTJXT1psWkJYb3p2QmR4VVdXZ2c2RFpYdkZpUWlGVnBnRTBhc2FqbGdzdEhtc1FoUmE3V1kyOVdjVWlMdUZ2ZWI4MW9NaERZeE83V3h2azgrUmFXRFVPMjdjeW5FYld2akV4VmJ1aWorUzhJbW1FSW15NHloYVdLOUVrRkM1bEpTYkg4TGovZHM1Sk9GeDlVYWtQeEJDcXRwZ1NvZEpDaEFKbVdnK2JaVDNNeGlEaFozdjVFKzNvNUNKSnZISTEvY1lVVVB0SHBiWG1xVWZ3Rk5hTUs0RmRoNDRhcWh6SHVGVXlMcVBIdmw2WG14RFo4R2Fva1dTWXNtaXo0R2R1aVMrTUczRFZnMWQ2Q2JJWXMrQk5iVnlFSGRaNmptd3llOUxlR2hXZXhodTNRZElVV0N4NTBDYjEvdWlxMk1palhXek5uSnVTbEZiV0RKMTl5U1pucWdUQ1BDNEE0UGUrYWJMazVpS2lUWmUwbUVTRG1GNmt6YUZjeElXWVJJbXA2WE93aU40bFoxSnpLQ3gzaUcxb1ZHalhXSjQxMll5aDdkV0pBdUY4OHNTTGNSZ1RoYldYUThoY1gzUnl2R1hpMmR3YVZ3NWorWHFHT2lMeUw0cSs1TWNramF3REl3dU5rUlhFN0RBRXcyNDd5a0RzN3NUanhENk1hQUlyK2g5aXRDZlUyQVJhdEU2eDErZlBHSkoyc0NxT0Z5ZGlyQ0xWdGE2UHRiRkl1emFwVzg0Q1JRaDFsUzBwNGFxQ0xWdWV5K1JXWU5HVzgrSGVKNVZLQ1hyb2ZaVnE4S0tqb0Z6ZTR5VnRJRzFNRndHVCtFblB3dWd0UHVMeW5xZWQwL1Y1eDYyK1pBMWRxRnROWU1pQm1qVjQ4VGFNNTZpendsZHZwRGtidjJVZms2RGhXYlFQK25CVS93NURieVRqelJ0cC93amFLdnpxRWRWaEJPTzkrSEQ2ZnVVZ0NaZkxrL0FHM1pnMHl6T1ViYkVuaXpzTE9lME9RNThUZ1gwakNrK0JlekM1UERrZm41RzNWeXVHbTFmMjV3QnVBdVA3bFd0U0cwVXdocCszY1lVaEVpMzRBSmpoY1ZCS0xxMHZPbUVrb1phaC84MlJRckM0SkMvVGJXUFF0SllRMllwREJYNjBFOW55R2hoY0tWVWtTeWNrSWpUdlpTT093cENvaXMxOTFhTUlHaTAxVTBRWTBGamJabVpWVWNDMUhEN3E2RHVpSkJvUzBPNWE4Y0UwY1JlMWZRV0hwQTAybkc3ZFhvRVRLVStqTmpYRVFSRm94ZWZOVFNEYWc1L3VlcHE4OXdGUzY0ckxRc1RCbzIrOTA2T0VMU0JKU2R3eUNJSzl1NDdMMEs2ais2dlNRaWpSdHMzQjVVOVNRNTZmZ2Jibk1uYXdINmIyQmVsZU1QYjk3cUVBNkVMU1dId1oxOGI2T1JHUWFPTnVzM1g3a1FEb2NzWHBNd1RDYXVtN0tmZld4R1Joazk3dEhUOWlTaHFyUFc0cFRYVlJNbkNPbjBwa2ZDNXZocm5CYWZpR0RnWHdVUlZHeXl2TklpRXovbjdoeUhobnVnWUxMUmVRMDc3RVRUV2FEZmFKN2dVY1FIdFRyRExjU0RTSy9RRDd6RnF1UGRCZFVNUGJIb2llTmY1S1E1c2VrSllsdFVyR3UxeTN3MnFaMkFMZmhSM2JiQVFCU2lGQlhZUThSb2FOTnBTeERqenA0SE8zVkZYdWI0bDBsanJhUytuMmlSTTRyUXJwOFZMeVVSUEh6SzErUW1UNWtmTTdXMEd0d2RKcUp3L3d1ZzllaHU2YXV6eWdwdVNVRGk4SVZOMWpUbkpRVVBkNU0wN0o0TTJXTjdaVUdZYXlmN1hCV2RsWTc4ei9WL29xTkdMcndzcEp4TnJxMmlVczZDOTE3MXlrMCs1Q056N3VyeHNNWnpITThyVmdUdWZhbERleFdBU3NmUTlGcFdnc1pZdjJHK1lxWURBRngwdE1odzFmTnBwY2ZCRXlEUS8xT3RualhPU0pXcTQvUnlpWVlYTnVUenhHOFlHelF2b1ZZV2tJa3l1M2dIM3grdFVxamFZQ2xRZVpyaHJySzFGY2h0V3czMjBiT01xUEk3WGM1WW1TbFZJWEw1WGFDTVBOSHJYNFZ5dTY4QmhYUWo5NTNyVXBOSFd6UklIVTgwYWE3Mks1ZWlvUldOZC9hdTdQWkRvYllJNHpGSjRORzhLTDh1OUJ3MjN2NGJnR3JLRE4vam9DMGYzam12MFZYV2tYZGgwUC95VFJuMlBHbTA5M3VtT0M1dXpXRG9jU1JzNm0yZ25CbmRoZEg2UzBlT0thK1V1ZEpvZmxGeEZjOXAzeitEU2xONlNZQXhoRGRjOTIvOEE4RmpjMW9kSUFBQT0iCiB9LAogImxvYWQiOiB7CiAgImZvcm1hdCI6ICJhdXRvIiwKICAiZW5jb2RpbmciOiAiYXV0byIsCiAgInNoZWV0TmFtZSI6IG51bGwsCiAgInNoZWV0IjogbnVsbCwKICAiaGVhZGVyIjogInllcyIsCiAgImhlYWRlclJvdyI6IG51bGwsCiAgImRhdGFSb3ciOiBudWxsLAogICJjb2xOYW1lcyI6IFtdLAogICJ0eiI6ICJKU1QiLAogICJmeVN0YXJ0IjogNAogfSwKICJjb2x1bW5zIjogWwogIHsKICAgImluZGV4IjogMCwKICAgInNvdXJjZSI6ICLlj5fku5jnlarlj7ciLAogICAibmFtZSI6ICLlj5fku5jnlarlj7ciLAogICAidHlwZSI6ICJ0ZXh0IiwKICAgImR0Rm9ybWF0IjogbnVsbAogIH0sCiAgewogICAiaW5kZXgiOiAxLAogICAic291cmNlIjogIuWPl+S7mOaXpSIsCiAgICJuYW1lIjogIuWPl+S7mOaXpSIsCiAgICJ0eXBlIjogImRhdGV0aW1lIiwKICAgImR0Rm9ybWF0IjogInltZCIKICB9LAogIHsKICAgImluZGV4IjogMiwKICAgInNvdXJjZSI6ICLnqpPlj6PjgrPjg7zjg4kiLAogICAibmFtZSI6ICLnqpPlj6PjgrPjg7zjg4kiLAogICAidHlwZSI6ICJudW1iZXIiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDMsCiAgICJzb3VyY2UiOiAi56qT5Y+jIiwKICAgIm5hbWUiOiAi56qT5Y+jIiwKICAgInR5cGUiOiAiY2F0ZWdvcnkiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDQsCiAgICJzb3VyY2UiOiAi55Sz6KuL5Yy65YiGIiwKICAgIm5hbWUiOiAi55Sz6KuL5Yy65YiGIiwKICAgInR5cGUiOiAiY2F0ZWdvcnkiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDUsCiAgICJzb3VyY2UiOiAi55Sz6KuL5pa55rOVIiwKICAgIm5hbWUiOiAi55Sz6KuL5pa55rOVIiwKICAgInR5cGUiOiAiY2F0ZWdvcnkiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDYsCiAgICJzb3VyY2UiOiAi5pu46aGe5pWwIiwKICAgIm5hbWUiOiAi5pu46aGe5pWwIiwKICAgInR5cGUiOiAibnVtYmVyIiwKICAgImR0Rm9ybWF0IjogbnVsbAogIH0sCiAgewogICAiaW5kZXgiOiA3LAogICAic291cmNlIjogIuWHpueQhuaXpeaVsCIsCiAgICJuYW1lIjogIuWHpueQhuaXpeaVsCIsCiAgICJ0eXBlIjogIm51bWJlciIsCiAgICJkdEZvcm1hdCI6IG51bGwKICB9LAogIHsKICAgImluZGV4IjogOCwKICAgInNvdXJjZSI6ICLmuoDotrPluqYiLAogICAibmFtZSI6ICLmuoDotrPluqYiLAogICAidHlwZSI6ICJudW1iZXIiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfQogXSwKICJjaGFydCI6IHsKICAiY2hhcnRUeXBlIjogInNjYXR0ZXIiLAogICJjaGFydFR5cGVSaWdodCI6ICJsaW5lIiwKICAieCI6ICLmm7jpoZ7mlbAiLAogICJ5cyI6IFsKICAgewogICAgIm5hbWUiOiAi5Yem55CG5pel5pWwIiwKICAgICJyaWdodCI6IGZhbHNlCiAgIH0KICBdLAogICJhZ2ciOiAibm9uZSIsCiAgImFnZ1JpZ2h0IjogIm5vbmUiLAogICJidWNrZXQiOiAicmF3IiwKICAic3BsaXQiOiBudWxsLAogICJyYW5nZSI6IHsKICAgImZyb20iOiBudWxsLAogICAidG8iOiBudWxsCiAgfSwKICAiZmlsdGVycyI6IFtdLAogICJoaXN0b2dyYW0iOiB7CiAgICJydWxlIjogImF1dG8iLAogICAidmFsdWUiOiBudWxsLAogICAieU1vZGUiOiAiY291bnQiLAogICAic3RhcnQiOiBudWxsLAogICAiY3VtdWxhdGl2ZSI6IGZhbHNlLAogICAibWVhbiI6IGZhbHNlLAogICAibWVkaWFuIjogZmFsc2UKICB9LAogICJkaXNwbGF5IjogewogICAidHoiOiAiSlNUIiwKICAgImNhbGVuZGFyIjogImdyZWdvcmlhbiIKICB9LAogICJsYWJlbHMiOiB7CiAgICJ0aXRsZSI6ICIiLAogICAic3VidGl0bGUiOiAiIiwKICAgInhUaXRsZSI6ICIiLAogICAieVRpdGxlIjogIiIsCiAgICJ5MlRpdGxlIjogIiIsCiAgICJub3RlIjogIiIsCiAgICJzb3VyY2UiOiAi5p6256m644Gu44OH44O844K/IgogIH0sCiAgImxlZ2VuZCI6ICJ0b3AiLAogICJiZWdpbkF0WmVybyI6IGZhbHNlLAogICJzaG93UG9pbnRzIjogZmFsc2UsCiAgImdhcEZhY3RvciI6IDMsCiAgImFuYWx5c2lzIjogewogICAicXVhZHJhbnQiOiB0cnVlLAogICAiY29ycmVsYXRpb24iOiB0cnVlLAogICAicmVncmVzc2lvbiI6IGZhbHNlCiAgfSwKICAiY29sb3JzIjoge30sCiAgImFubm90YXRpb25zIjogW10sCiAgImJlZm9yZUhpc3QiOiBudWxsCiB9Cn0K">この章のスナップショットを保存する</a> を押し、保存した <code>07-correlation.miru.json</code> を Miru の「スナップショットを開く」で開きます。(<a href="index.html#h-how">詳しい進め方</a>)</p>
+    </div>
+    <h3>1. 散布図を見る</h3>
+    <p>横軸が書類数、縦軸が処理日数の<strong>散布図</strong>です。1 つの点が 1 件の申請を表します。破線は、それぞれの平均です。</p>
+    <figure class="learn-figure">
+      <img src="images/07-scatter.svg" width="749" height="544" alt="書類数と処理日数の散布図。点が広く散らばり、相関係数は0.191">
+      <figcaption>書類数と処理日数。左上の r が相関係数</figcaption>
+    </figure>
+    <p>相関係数 r は <span data-check="requests.csv/書類数,処理日数 r">0.191</span> です。この値だけを見ると、「書類の多さと処理日数には、ほとんど関係がない」と言いたくなります。なお、書類数も日数も整数なので、同じ位置に何件もの点が重なっています。</p>
+    <h3>2. 申請方法で分ける</h3>
+    <div class="learn-try">
+      <ol>
+        <li>「分析」を開き、<strong>四象限</strong> のチェックを外します。</li>
+        <li>「系列の分割」で <strong>申請方法</strong> を選びます。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/07-split.svg" width="749" height="544" alt="電子と紙で色分けした散布図。相関係数は電子0.501、紙0.285">
+      <figcaption>申請方法で分けると、どちらも相関が強くなる</figcaption>
+    </figure>
+    <p>電子は <span data-check="requests.csv/書類数,処理日数?申請方法=電子 r">0.501</span>、紙は <span data-check="requests.csv/書類数,処理日数?申請方法=紙 r">0.285</span> で、どちらも分ける前より大きくなりました。紙と電子の日数の違いが大きいため、混ぜると書類数との関係が見えにくくなっていたのです。電子では、書類が多いほど日数が長い傾向がはっきりしています。</p>
+    <h3>3. 不思議な相関を見つける</h3>
+    <p>次は、拠点ごとのデータです。</p>
+    <div class="learn-try">
+      <p><strong>準備</strong>: <a data-snapshot="07-spurious.miru.json" download="07-spurious.miru.json" href="data:application/json;base64,ewogImZvcm1hdCI6ICJtaXJ1LXByb2plY3QiLAogInZlcnNpb24iOiAxLAogInNhdmVkQXQiOiAiMjAyNi0wMS0wMVQwMDowMDowMC4wMDBaIiwKICJzb3VyY2UiOiB7CiAgIm5hbWUiOiAib2ZmaWNlcy5jc3YiLAogICJzaXplIjogMTY4MSwKICAic2hhMjU2IjogIjc0YWNlZTI5Y2YzMTI5NmE0Njg2MGU0NWIxNzVlZmZhYTk3YmMxMzRlNzc3YTg4YTIyNjcwNTk1MmI3NTc4MjEiLAogICJjb2x1bW5zIjogWwogICAi5oug54K5IiwKICAgIuS6uuWPoyjkuIfkuropIiwKICAgIuakheWtkOOBruaVsCIsCiAgICLoi6bmg4Xjga7ku7bmlbAiLAogICAiMeS4h+S6uuOBguOBn+OCiuOBruakheWtkCIsCiAgICIx5LiH5Lq644GC44Gf44KK44Gu6Ium5oOFIiwKICAgIuWupOa4qSIsCiAgICLmuoDotrPluqYiCiAgXQogfSwKICJkYXRhIjogewogICJlbmNvZGluZyI6ICJnemlwK2Jhc2U2NCIsCiAgImJ5dGVzIjogIkg0c0lBQUFBQUFBQUNtMVV6V3FVUVJDOEIvSWVDa1V6L1ROL2IyY2lRVEFIdlhoV01BUThHQVFoeE0zQmg5bGt6YzFYa0pwWjV3dmk4VXRxcTZ1cnF1ZjMvYy9ENWFkZjV6L3dzTnM5dnZ2ODR1SHV6Y051OXhLSHE0dkhyKy8zWnplSEQ5L3dkSGw5ZUgyeFA3dDV1TC9sdDA3VS91eDhmL1p4Zi82V3NJSC8zMy9tai9GNGMzVzQrNExEN3RYVDdmZkgzZlhweVJ5Y0ZPYlNVQldSWWRJYlZGcUhObkYrMWdVMFdKSkFhWENEaXp0VWNpV3d3TVYwQVIwaEhlcFFoVWtocXdXMEU5VVdLdURveUNCTkdUU1Y4L0lDWkhUSjhJQnhYRzR3Y1NPdXd4ZW9vRXFEWmFnTkVkVEVXUkp3S1F0V1VVUmhDVnFIQ3BqVXptK1hHZ3ZWa0tVczRSd212WkNNMHN1bXJNUFJVTGhjeGJCRjRSSkxsU2FFWk01UzV3U09heHczaVBxU3BRb3QwcEV6bkVDdUlUMFQyQkNTbGpJMVpJcFNvNWN3Q1ppS0ViTU5kU2lESk5PUTM0bk5NQk5GaUcxa0FTdVVseExxMEVmajYwQ1MwamJLUEEzSklGZGhNNG91d29VcXlNeTdUdHZhS0ZBaExCQVN5emF0c0N3VnJjR1pRdERmQ05hUFl6ZFhHb0l6MmFwS1J6SWhMRlZzTXp1VUpZdGpHWTJtNkFCU202K2hqTHdobHpseUNFeUZzRXEraGRLNTZBamZobnJHYnpISExrUE02TEhCYWRiczlpaXZqVTNYcVpoRGt6aTh3TmdNWGtBSzBoVVdZeHNiODFJS2xFMjBlc1RsdWNTNktNdW9qTjFtZmRPUVY0Z2puL2FGSzFOeWN5cDg1bkFlNjI3SFp4VnEvTEhDK2l5ZThkei9vV3V6S0RVaFJnR0N5V2IrY1ZSdjA5ZGhqVzlJUlk1NUZjb2VXQmtDMDByREV4cmRxTnpaUmRzUlZ5Zmhxb0J6LzhZU05NS09UNFR4VmtMU0V1amo5aXJuQmx0UW1VbHk4ckhYYTExMyt0SlJESFJEb2tOSDY4bWVWMndleUJMMG1KN28zMndKS3FzQ2pCNFZNV1BsM294a3k1UzVTS0JpUEtaRFVKdnUwT2FGcXZOWXM4OTNzZEZhSDBCK2J0RjdRK1hMeFplQ2hPVjQxT05wbExScDcxeXhvbVdHNmt4ZHBSUTQzeVo3OW5nRjN5YldlRnJMQjRkc2JhZzlQZmtET29ZQjRKRUdBQUE9IgogfSwKICJsb2FkIjogewogICJmb3JtYXQiOiAiYXV0byIsCiAgImVuY29kaW5nIjogImF1dG8iLAogICJzaGVldE5hbWUiOiBudWxsLAogICJzaGVldCI6IG51bGwsCiAgImhlYWRlciI6ICJ5ZXMiLAogICJoZWFkZXJSb3ciOiBudWxsLAogICJkYXRhUm93IjogbnVsbCwKICAiY29sTmFtZXMiOiBbXSwKICAidHoiOiAiSlNUIiwKICAiZnlTdGFydCI6IDQKIH0sCiAiY29sdW1ucyI6IFsKICB7CiAgICJpbmRleCI6IDAsCiAgICJzb3VyY2UiOiAi5oug54K5IiwKICAgIm5hbWUiOiAi5oug54K5IiwKICAgInR5cGUiOiAiY2F0ZWdvcnkiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDEsCiAgICJzb3VyY2UiOiAi5Lq65Y+jKOS4h+S6uikiLAogICAibmFtZSI6ICLkurrlj6Mo5LiH5Lq6KSIsCiAgICJ0eXBlIjogIm51bWJlciIsCiAgICJkdEZvcm1hdCI6IG51bGwKICB9LAogIHsKICAgImluZGV4IjogMiwKICAgInNvdXJjZSI6ICLmpIXlrZDjga7mlbAiLAogICAibmFtZSI6ICLmpIXlrZDjga7mlbAiLAogICAidHlwZSI6ICJudW1iZXIiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDMsCiAgICJzb3VyY2UiOiAi6Ium5oOF44Gu5Lu25pWwIiwKICAgIm5hbWUiOiAi6Ium5oOF44Gu5Lu25pWwIiwKICAgInR5cGUiOiAibnVtYmVyIiwKICAgImR0Rm9ybWF0IjogbnVsbAogIH0sCiAgewogICAiaW5kZXgiOiA0LAogICAic291cmNlIjogIjHkuIfkurrjgYLjgZ/jgorjga7mpIXlrZAiLAogICAibmFtZSI6ICIx5LiH5Lq644GC44Gf44KK44Gu5qSF5a2QIiwKICAgInR5cGUiOiAibnVtYmVyIiwKICAgImR0Rm9ybWF0IjogbnVsbAogIH0sCiAgewogICAiaW5kZXgiOiA1LAogICAic291cmNlIjogIjHkuIfkurrjgYLjgZ/jgorjga7oi6bmg4UiLAogICAibmFtZSI6ICIx5LiH5Lq644GC44Gf44KK44Gu6Ium5oOFIiwKICAgInR5cGUiOiAibnVtYmVyIiwKICAgImR0Rm9ybWF0IjogbnVsbAogIH0sCiAgewogICAiaW5kZXgiOiA2LAogICAic291cmNlIjogIuWupOa4qSIsCiAgICJuYW1lIjogIuWupOa4qSIsCiAgICJ0eXBlIjogIm51bWJlciIsCiAgICJkdEZvcm1hdCI6IG51bGwKICB9LAogIHsKICAgImluZGV4IjogNywKICAgInNvdXJjZSI6ICLmuoDotrPluqYiLAogICAibmFtZSI6ICLmuoDotrPluqYiLAogICAidHlwZSI6ICJudW1iZXIiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfQogXSwKICJjaGFydCI6IHsKICAiY2hhcnRUeXBlIjogInNjYXR0ZXIiLAogICJjaGFydFR5cGVSaWdodCI6ICJsaW5lIiwKICAieCI6ICLmpIXlrZDjga7mlbAiLAogICJ5cyI6IFsKICAgewogICAgIm5hbWUiOiAi6Ium5oOF44Gu5Lu25pWwIiwKICAgICJyaWdodCI6IGZhbHNlCiAgIH0KICBdLAogICJhZ2ciOiAibm9uZSIsCiAgImFnZ1JpZ2h0IjogIm5vbmUiLAogICJidWNrZXQiOiAicmF3IiwKICAic3BsaXQiOiBudWxsLAogICJyYW5nZSI6IHsKICAgImZyb20iOiBudWxsLAogICAidG8iOiBudWxsCiAgfSwKICAiZmlsdGVycyI6IFtdLAogICJoaXN0b2dyYW0iOiB7CiAgICJydWxlIjogImF1dG8iLAogICAidmFsdWUiOiBudWxsLAogICAieU1vZGUiOiAiY291bnQiLAogICAic3RhcnQiOiBudWxsLAogICAiY3VtdWxhdGl2ZSI6IGZhbHNlLAogICAibWVhbiI6IGZhbHNlLAogICAibWVkaWFuIjogZmFsc2UKICB9LAogICJkaXNwbGF5IjogewogICAidHoiOiAiSlNUIiwKICAgImNhbGVuZGFyIjogImdyZWdvcmlhbiIKICB9LAogICJsYWJlbHMiOiB7CiAgICJ0aXRsZSI6ICIiLAogICAic3VidGl0bGUiOiAiIiwKICAgInhUaXRsZSI6ICIiLAogICAieVRpdGxlIjogIiIsCiAgICJ5MlRpdGxlIjogIiIsCiAgICJub3RlIjogIiIsCiAgICJzb3VyY2UiOiAi5p6256m644Gu44OH44O844K/IgogIH0sCiAgImxlZ2VuZCI6ICJ0b3AiLAogICJiZWdpbkF0WmVybyI6IGZhbHNlLAogICJzaG93UG9pbnRzIjogZmFsc2UsCiAgImdhcEZhY3RvciI6IDMsCiAgImFuYWx5c2lzIjogewogICAicXVhZHJhbnQiOiBmYWxzZSwKICAgImNvcnJlbGF0aW9uIjogdHJ1ZSwKICAgInJlZ3Jlc3Npb24iOiBmYWxzZQogIH0sCiAgImNvbG9ycyI6IHt9LAogICJhbm5vdGF0aW9ucyI6IFtdLAogICJiZWZvcmVIaXN0IjogbnVsbAogfQp9Cg==">拠点のスナップショットを保存する</a> を押し、保存した <code>07-spurious.miru.json</code> を Miru の「スナップショットを開く」で開きます。(<a href="index.html#h-how">詳しい進め方</a>)</p>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/07-chairs.svg" width="749" height="544" alt="拠点ごとの椅子の数と苦情の件数の散布図。右上がりで、相関係数は0.930">
+      <figcaption>待合の椅子の数と、苦情の件数</figcaption>
+    </figure>
+    <p>待合の椅子が多い拠点ほど、苦情の件数も多く、相関係数は <span data-check="offices.csv/椅子の数,苦情の件数 r">0.93</span> もあります。では、椅子を減らせば苦情は減るでしょうか。</p>
+    <p>椅子が多いのも、苦情が多いのも、<strong>担当する地域の人口が多い</strong>からです。人口 1 万人あたりに直して比べます。</p>
+    <div class="learn-try">
+      <ol>
+        <li>「X 軸(横軸)」で <strong>1万人あたりの椅子</strong> を選び、「グラフの種類」で <strong>散布図</strong> を選び直します。</li>
+        <li>「Y 軸(縦軸)に表示する数値」で <strong>苦情の件数</strong> のチェックを外し、<strong>1万人あたりの苦情</strong> にチェックを入れます。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/07-per-capita.svg" width="749" height="544" alt="1万人あたりの椅子と1万人あたりの苦情の散布図。点が全体に散らばり、相関係数は-0.007">
+      <figcaption>人口の影響を除くと、関係は見えなくなる</figcaption>
+    </figure>
+    <p>相関係数は <span data-check="offices.csv/1万人あたりの椅子,1万人あたりの苦情 r">-0.007</span> で、ほぼ 0 です。椅子の数と苦情には、直接の関係は見られません。</p>
+    <h3>4. 相関係数が 0 に近くても、関係がないとは限らない</h3>
+    <div class="learn-try">
+      <ol>
+        <li>「X 軸(横軸)」で <strong>室温</strong> を選び、「グラフの種類」で <strong>散布図</strong> を選び直します。</li>
+        <li><strong>1万人あたりの苦情</strong> のチェックを外し、<strong>満足度</strong> にチェックを入れます。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/07-curve.svg" width="749" height="544" alt="室温と満足度の散布図。24度あたりで最も高い山の形で、相関係数は-0.033">
+      <figcaption>室温と満足度。関係は明らかだが、相関係数はほぼ 0</figcaption>
+    </figure>
+    <p>相関係数は <span data-check="offices.csv/室温,満足度 r">-0.033</span> ですが、「関係がない」とは言えません。24 ℃ 前後で満足度が最も高く、寒すぎても暑すぎても下がっています。相関係数が表すのは、<strong>直線的な関係の強さだけ</strong>です。</p>
+  </section>
+
+  <section aria-labelledby="h-idea">
+    <h2 id="h-idea">考え方</h2>
+    <h3>共分散と相関係数</h3>
+    <p>手順 1 の破線のように、平均で縦横に区切ると、4 つの区画ができます。右上と左下の点が多ければ右上がり、左上と右下の点が多ければ右下がりの関係です。これを数にしたものが<strong>共分散</strong>です。</p>
+    <math display="block"><mtext>共分散</mtext><mo>=</mo><mfrac><mrow><mtext>(X − X の平均) × (Y − Y の平均) の合計</mtext></mrow><mrow><mtext>個数</mtext></mrow></mfrac></math>
+    <p>右上と左下の点では、2 つの差をかけた値がプラスに、左上と右下ではマイナスになります。ただし、共分散の大きさは単位によって変わります。日数を時間に直すだけで 24 倍です。そこで、標準偏差で割って単位の影響をなくします。これが<strong>相関係数</strong>です。</p>
+    <math display="block"><mtext>相関係数 r</mtext><mo>=</mo><mfrac><mrow><mtext>X と Y の共分散</mtext></mrow><mrow><mtext>X の標準偏差 × Y の標準偏差</mtext></mrow></mfrac></math>
+    <p>r は −1 から 1 の値になります。共分散と標準偏差は、同じ割り方(個数か、個数 − 1 か)でそろえます。そろっていれば、どちらで割っても r は同じです。</p>
+    <div class="dads-table learn-table" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">r の値</th><th class="dads-table__col-header" scope="col">読み方の目安</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">0.7 〜 1</th><td>強い正の相関(右上がり)</td></tr>
+          <tr><th scope="row">0.4 〜 0.7</th><td>正の相関</td></tr>
+          <tr><th scope="row">0.2 〜 0.4</th><td>弱い正の相関</td></tr>
+          <tr><th scope="row">−0.2 〜 0.2</th><td>ほとんど相関がない</td></tr>
+          <tr><th scope="row">−1 〜 −0.2</th><td>負の相関(右下がり)。強さの目安は正の場合と同じ</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>この区切りは目安で、分野によって違います。必ず散布図と一緒に見ます。</p>
+    <h3>擬相関</h3>
+    <p>椅子の数と苦情のように、直接の関係がないのに、別の要因(人口)の影響で相関が現れることを<strong>擬相関</strong>(見かけの相関)といいます。大きさの違う拠点や市町村を比べるときは、人口や職員数あたりの値に直すと、規模の影響を除けます。</p>
+    <h3>相関と因果</h3>
+    <p>X と Y に相関があるとき、考えられる理由は 1 つではありません。</p>
+    <ul>
+      <li>X が Y の原因である(書類が多いので、確認に時間がかかる)</li>
+      <li>Y が X の原因である(向きが逆)</li>
+      <li>別の要因が、X と Y の両方に影響している(擬相関)</li>
+      <li>たまたま、そう見える</li>
+    </ul>
+    <p>「X を変えれば Y が変わる」と言えるのは、X が Y の原因のときだけです。相関係数は、どの理由にあたるかを教えてくれません。確かめる方法は、演習の「データの集め方」で扱います。</p>
+    <div class="learn-note">
+      <p><strong>平均どうしの相関は、強く出やすくなります</strong></p>
+      <p>Miru の散布図は「集計」の設定を使わず、いつもデータの 1 行を 1 つの点にします。別の表計算ソフトなどで、書類数ごとに処理日数を平均してから相関係数を求めると、<span data-check="requests.csv/書類数,処理日数 r">0.191</span> だった値は <span data-check="requests.csv/書類数,処理日数 rmeans">0.785</span> に上がります。平均すると、個々の申請のばらつきが消えるからです。集計した値の相関を、1 件ごとの関係の強さとして説明してはいけません。</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-calc">
+    <h2 id="h-calc">電卓で確かめる</h2>
+    <p>5 件の申請の、書類数 X と処理日数 Y から相関係数を求めます。平均は、X が 15 ÷ 5 = 3、Y が 30 ÷ 5 = 6 です。</p>
+    <div class="dads-table learn-table learn-table--num" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">X</th><th class="dads-table__col-header" scope="col">Y</th><th class="dads-table__col-header" scope="col">X − 平均</th><th class="dads-table__col-header" scope="col">Y − 平均</th><th class="dads-table__col-header" scope="col">差の積</th><th class="dads-table__col-header" scope="col">X の差の 2 乗</th><th class="dads-table__col-header" scope="col">Y の差の 2 乗</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1</th><td>3</td><td>−2</td><td>−3</td><td>6</td><td>4</td><td>9</td></tr>
+          <tr><th scope="row">2</th><td>5</td><td>−1</td><td>−1</td><td>1</td><td>1</td><td>1</td></tr>
+          <tr><th scope="row">3</th><td>4</td><td>0</td><td>−2</td><td>0</td><td>0</td><td>4</td></tr>
+          <tr><th scope="row">4</th><td>8</td><td>1</td><td>2</td><td>2</td><td>1</td><td>4</td></tr>
+          <tr><th scope="row">5</th><td>10</td><td>2</td><td>4</td><td>8</td><td>4</td><td>16</td></tr>
+          <tr><th scope="row">合計</th><td></td><td>0</td><td>0</td><td>17</td><td>10</td><td>34</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul>
+      <li>共分散(個数で割る): 17 ÷ 5 = <span data-check="pairs:1:3,2:5,3:4,4:8,5:10 covn">3.4</span></li>
+      <li>標準偏差(個数で割る): X は √(10 ÷ 5) ≒ 1.414、Y は √(34 ÷ 5) ≒ 2.608</li>
+      <li>相関係数: 3.4 ÷ (1.414 × 2.608) ≒ <span data-check="pairs:1:3,2:5,3:4,4:8,5:10 r">0.92</span></li>
+    </ul>
+    <p>分子と分母の「÷ 5」は打ち消し合うので、17 ÷ √(10 × 34) と計算しても同じです。</p>
+  </section>
+
+  <section aria-labelledby="h-pitfall">
+    <h2 id="h-pitfall">仕事での落とし穴</h2>
+    <ul>
+      <li><strong>散布図を見ずに相関係数だけを報告する</strong>: 曲線の関係、外れ値、グループの混在は、数字だけでは分かりません。</li>
+      <li><strong>相関を原因と言い切る</strong>: 「〜と関係がある」と「〜のせいである」を書き分けます。</li>
+      <li><strong>規模の影響を忘れる</strong>: 件数や金額を拠点の間で比べると、大きな拠点は何でも多くなります。</li>
+      <li><strong>1 つの外れ値に引っ張られる</strong>: 離れた点が 1 つあるだけで、相関係数は大きく変わります。除いた場合の値も確かめます。</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-quiz">
+    <h2 id="h-quiz">確認問題</h2>
+    <div class="learn-quiz">
+      <h3>問 1</h3>
+      <p>気温とアイスの売上の相関係数が 0.9、気温と温かい飲み物の売上の相関係数が −0.9 でした。関係が強いのはどちらですか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>同じ強さ</strong>です。符号は向きを、0 からの離れ具合が強さを表します。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 2</h3>
+      <p>処理日数を「日」から「時間」に直しました(24 倍)。書類数との共分散と相関係数は、それぞれどうなりますか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>共分散は 24 倍になり、相関係数は変わりません</strong>。相関係数は単位の影響を受けません。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 3</h3>
+      <p>市町村ごとに調べると、図書館の数と交通事故の件数に強い正の相関がありました。図書館を減らせば事故は減りますか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>減るとは言えません</strong>。人口の多い市町村ほど、図書館も事故も多くなる擬相関と考えられます。人口あたりの値に直して比べます。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 4</h3>
+      <p>X と Y の共分散が 6、標準偏差が X は 2、Y は 5 です(割り方はそろっています)。相関係数を求めてください。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p>6 ÷ (2 × 5) = <strong>0.6</strong> です。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 5</h3>
+      <p>研修を受けた職員ほど、処理が速いという相関がありました。「研修で速くなった」以外に、どんな理由が考えられますか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p>例えば、<strong>もともと速い職員が、余裕があって研修を受けた</strong>(向きが逆)、<strong>経験年数の長い職員が、研修も多く受けていて処理も速い</strong>(別の要因)などです。</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <nav class="learn-nav learn-nav--end" aria-label="章の移動"><a href="06-time-series.html">前の章: 6. 時系列</a><a href="index.html">目次へ戻る</a><a href="08-regression.html">次の章: 8. 回帰直線</a></nav>
+</main>
+<footer class="app-footer"><div class="learn-container"><p>この教材のデータは架空のものです。</p></div></footer>
+</body>
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>8. 回帰直線 | Miru で学ぶ統計の基礎</title>
+<link rel="stylesheet" href="../vendor/dads/global.css">
+<link rel="stylesheet" href="../vendor/dads/components/table/table.css">
+<link rel="stylesheet" href="../vendor/dads/components/accordion/accordion.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="learn.css">
+</head>
+<body>
+<a class="app-skip-link" href="#main">本文へ移動</a>
+<header class="app-header">
+  <div class="learn-container app-header__inner">
+    <div>
+      <p class="app-header__lead">Miru で学ぶ統計の基礎</p>
+      <h1 class="app-header__title">8. 回帰直線</h1>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="learn-container learn-main">
+  <nav class="learn-nav" aria-label="教材"><a href="index.html">目次へ戻る</a><a href="../index.html" target="_blank" rel="noopener">Miru を開く(別のタブ)</a></nav>
+
+  <p class="learn-question">来月の申請が 400 件なら、作業は何時間かかるか。</p>
+  <p>この章を終えると、次のことができるようになります。</p>
+  <ul>
+      <li>回帰直線の傾きと切片の意味を説明する</li>
+      <li>回帰直線を使って値を予測し、確からしさを R² で添える</li>
+      <li>予測してよい範囲を見分ける</li>
+    </ul>
+
+  <section aria-labelledby="h-try">
+    <h2 id="h-try">やってみる</h2>
+    <p>第 6 章と同じ 4 年度分の月次データを使います。1 つの点が 1 か月です。</p>
+    <div class="learn-try">
+      <p><strong>準備</strong>: <a data-snapshot="08-regression.miru.json" download="08-regression.miru.json" href="data:application/json;base64,ewogImZvcm1hdCI6ICJtaXJ1LXByb2plY3QiLAogInZlcnNpb24iOiAxLAogInNhdmVkQXQiOiAiMjAyNi0wMS0wMVQwMDowMDowMC4wMDBaIiwKICJzb3VyY2UiOiB7CiAgIm5hbWUiOiAibW9udGhseS5jc3YiLAogICJzaXplIjogMTUzMiwKICAic2hhMjU2IjogIjk5YWQzYjY0YzJjYTRiNTBiZWQyMmY2NjNmY2VlMGVmZjE3ZDQwYjliYmRmZmI4ZGQ4ZDhhNmE5N2QxYTQ4MTYiLAogICJjb2x1bW5zIjogWwogICAi5bm05pyIIiwKICAgIueUs+iri+S7tuaVsCIsCiAgICLnp7vli5XlubPlnYciLAogICAi5oyH5pWwIiwKICAgIuWJjeW5tOWQjOaciOavlCIsCiAgICLkvZzmpa3mmYLplpMiCiAgXQogfSwKICJkYXRhIjogewogICJlbmNvZGluZyI6ICJnemlwK2Jhc2U2NCIsCiAgImJ5dGVzIjogIkg0c0lBQUFBQUFBQUNsVlVTNG9kUnhEY0MzU1RtS0x5VjFsMVBXOGtJUmtNbGd5RzhkSjRZWXdORW9KaEVMcU0zcE8wOGhWTVpMOXF4cHRlNURjaU1xci9mZng4ZWZod3ZYK0pyMi9mZi92ejlaZkhqOWQzLytEckg0K1gxKzh1RCs4dnY3M0E5YzBMeGk2dmZydzhmTGo4OU9aNi8vTDY5MXQ4K1hSLy9mMnY2NjgvZlAvbDUrZlB0S3ZlZFlmWkFLUjNRTlYzT0tEcHdKUVdnSXJ1K0lDcEFDc3FibWM4b1RPQkdjMVpuenMrb1VPQm5JekdqaTZZZEdCcHM2ZlRwY042QUtzMzF0dEdJd0pkQWN4cy81c2pDcDJ6dGliUkgxdnRyZ3RNcE9ZUHpqbmpDbk1oMllPVzJVNFliRGxCTllOSUZxeVVuWFhZSkdSdkV5TEJMejlQS2dJbUF5YXpHWll6YlZBZE8wM1ZacVVuVnJZQmJRcU52dk1KazZTeTFVNE12Y1ZKMUVyR0ZKaHFFOHplRXRZY0tuUG5GMHdEcHNZQm95VUlWWDMzVTFoVDFyU0JSUlN6TGFqdmZxRmc3Q2Z6WlcxaVZQOFdUdGhyTU90Tk9WOGd4ZUNtckpmaVJpc1I0RnJOa1FRWXN2TlUzaXBQY3F6cWxHR01YV0J3UzVpVnV0YTVvcmRGUCt3S2gxTklJMFpSV3NTNUk4OGRjWWhnODVCQVNTSG16ZzdZTUpoenF2VEo4UW1OdGZNSjgwV1ViVUM2VlZVVHFKMFY4eERCczYyYkNJc2krQ2tDMjUxaldoUkpSOWtrTmdYcDFCem0yZ0pKbWUrVVRwRzVPZkFRUWEyaVVCeUdLNXkyS3hRV0FmTlpTdEw1NjhrdG8wN2hVU2kwVU5Bc2Rwb2g2aFlac0pDYUxyUUVDN0x2QW9NVFptamRvcnBid0xydkFvZXJ3NktzcXFOcG5XTGZLdW9VWWJBWVJTUG9XcDQ3Y2hjTTJHTEJvb3lTSUJ0ZFp6cGhnd2ZycFNUTjZpUVpKOFJadnkwYlVnczYvR2x5TVZIbmxrNGZIcjBiSEI5RFVnT3J4MDRiUklmbVhpNUhxK1h4RUNlTU5qalZxUU93M1c4SHV1dDE1Q00vU3YvaGxMaWdrUmgvbHZ1Q28vUW45OHdiOTNxck55T09VajhuTEJmN25RK0diamJwejUvOUIwZXNvNWI4QlFBQSIKIH0sCiAibG9hZCI6IHsKICAiZm9ybWF0IjogImF1dG8iLAogICJlbmNvZGluZyI6ICJhdXRvIiwKICAic2hlZXROYW1lIjogbnVsbCwKICAic2hlZXQiOiBudWxsLAogICJoZWFkZXIiOiAieWVzIiwKICAiaGVhZGVyUm93IjogbnVsbCwKICAiZGF0YVJvdyI6IG51bGwsCiAgImNvbE5hbWVzIjogW10sCiAgInR6IjogIkpTVCIsCiAgImZ5U3RhcnQiOiA0CiB9LAogImNvbHVtbnMiOiBbCiAgewogICAiaW5kZXgiOiAwLAogICAic291cmNlIjogIuW5tOaciCIsCiAgICJuYW1lIjogIuW5tOaciCIsCiAgICJ0eXBlIjogImRhdGV0aW1lIiwKICAgImR0Rm9ybWF0IjogInltIgogIH0sCiAgewogICAiaW5kZXgiOiAxLAogICAic291cmNlIjogIueUs+iri+S7tuaVsCIsCiAgICJuYW1lIjogIueUs+iri+S7tuaVsCIsCiAgICJ0eXBlIjogIm51bWJlciIsCiAgICJkdEZvcm1hdCI6IG51bGwKICB9LAogIHsKICAgImluZGV4IjogMiwKICAgInNvdXJjZSI6ICLnp7vli5XlubPlnYciLAogICAibmFtZSI6ICLnp7vli5XlubPlnYciLAogICAidHlwZSI6ICJudW1iZXIiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDMsCiAgICJzb3VyY2UiOiAi5oyH5pWwIiwKICAgIm5hbWUiOiAi5oyH5pWwIiwKICAgInR5cGUiOiAibnVtYmVyIiwKICAgImR0Rm9ybWF0IjogbnVsbAogIH0sCiAgewogICAiaW5kZXgiOiA0LAogICAic291cmNlIjogIuWJjeW5tOWQjOaciOavlCIsCiAgICJuYW1lIjogIuWJjeW5tOWQjOaciOavlCIsCiAgICJ0eXBlIjogIm51bWJlciIsCiAgICJkdEZvcm1hdCI6IG51bGwKICB9LAogIHsKICAgImluZGV4IjogNSwKICAgInNvdXJjZSI6ICLkvZzmpa3mmYLplpMiLAogICAibmFtZSI6ICLkvZzmpa3mmYLplpMiLAogICAidHlwZSI6ICJudW1iZXIiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfQogXSwKICJjaGFydCI6IHsKICAiY2hhcnRUeXBlIjogInNjYXR0ZXIiLAogICJjaGFydFR5cGVSaWdodCI6ICJsaW5lIiwKICAieCI6ICLnlLPoq4vku7bmlbAiLAogICJ5cyI6IFsKICAgewogICAgIm5hbWUiOiAi5L2c5qWt5pmC6ZaTIiwKICAgICJyaWdodCI6IGZhbHNlCiAgIH0KICBdLAogICJhZ2ciOiAibm9uZSIsCiAgImFnZ1JpZ2h0IjogIm5vbmUiLAogICJidWNrZXQiOiAicmF3IiwKICAic3BsaXQiOiBudWxsLAogICJyYW5nZSI6IHsKICAgImZyb20iOiBudWxsLAogICAidG8iOiBudWxsCiAgfSwKICAiZmlsdGVycyI6IFtdLAogICJoaXN0b2dyYW0iOiB7CiAgICJydWxlIjogImF1dG8iLAogICAidmFsdWUiOiBudWxsLAogICAieU1vZGUiOiAiY291bnQiLAogICAic3RhcnQiOiBudWxsLAogICAiY3VtdWxhdGl2ZSI6IGZhbHNlLAogICAibWVhbiI6IGZhbHNlLAogICAibWVkaWFuIjogZmFsc2UKICB9LAogICJkaXNwbGF5IjogewogICAidHoiOiAiSlNUIiwKICAgImNhbGVuZGFyIjogImdyZWdvcmlhbiIKICB9LAogICJsYWJlbHMiOiB7CiAgICJ0aXRsZSI6ICIiLAogICAic3VidGl0bGUiOiAiIiwKICAgInhUaXRsZSI6ICIiLAogICAieVRpdGxlIjogIiIsCiAgICJ5MlRpdGxlIjogIiIsCiAgICJub3RlIjogIiIsCiAgICJzb3VyY2UiOiAi5p6256m644Gu44OH44O844K/IgogIH0sCiAgImxlZ2VuZCI6ICJ0b3AiLAogICJiZWdpbkF0WmVybyI6IGZhbHNlLAogICJzaG93UG9pbnRzIjogZmFsc2UsCiAgImdhcEZhY3RvciI6IDMsCiAgImFuYWx5c2lzIjogewogICAicXVhZHJhbnQiOiBmYWxzZSwKICAgImNvcnJlbGF0aW9uIjogZmFsc2UsCiAgICJyZWdyZXNzaW9uIjogZmFsc2UKICB9LAogICJjb2xvcnMiOiB7fSwKICAiYW5ub3RhdGlvbnMiOiBbXSwKICAiYmVmb3JlSGlzdCI6IG51bGwKIH0KfQo=">この章のスナップショットを保存する</a> を押し、保存した <code>08-regression.miru.json</code> を Miru の「スナップショットを開く」で開きます。(<a href="index.html#h-how">詳しい進め方</a>)</p>
+    </div>
+    <h3>1. 関係を確かめる</h3>
+    <figure class="learn-figure">
+      <img src="images/08-scatter.svg" width="749" height="544" alt="月ごとの申請件数と作業時間の散布図。右上がりに並んでいる">
+      <figcaption>申請件数と作業時間(時間)</figcaption>
+    </figure>
+    <p>申請が多い月ほど作業時間も長く、点はほぼ直線に沿って並んでいます。曲線ではないこと、大きく離れた点がないことを、線を引く前に確かめます。</p>
+    <h3>2. 回帰直線を引く</h3>
+    <div class="learn-try">
+      <ol>
+        <li>「分析」を開き、<strong>回帰直線</strong> と <strong>相関係数</strong> にチェックを入れます。</li>
+        <li>グラフの下の「分析の結果」で、傾き・切片・R² を読みます。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/08-fit.svg" width="749" height="544" alt="申請件数と作業時間の散布図に、右上がりの回帰直線を引いたもの。相関係数は0.922">
+      <figcaption>破線が回帰直線</figcaption>
+    </figure>
+    <p>分析の結果から、次の式が得られます。</p>
+    <math display="block"><mtext>作業時間</mtext><mo>=</mo><mn data-check="monthly.csv/申請件数,作業時間 slope">0.531</mn><mo>×</mo><mtext>申請件数</mtext><mo>+</mo><mn data-check="monthly.csv/申請件数,作業時間 intercept">66.3</mn></math>
+    <p>申請が 400 件の月なら、0.531 × 400 + 66.3 ≒ <span data-check="monthly.csv/申請件数,作業時間 predict 400">279</span> 時間と見積もれます。</p>
+    <h3>3. 範囲の外に当てはめてみる</h3>
+    <p>回帰直線がいつでも使えるわけではないことを、第 7 章の拠点のデータで確かめます。24 ℃ 以下の拠点だけに絞ってあります。</p>
+    <div class="learn-try">
+      <p><strong>準備</strong>: <a data-snapshot="08-extrapolation.miru.json" download="08-extrapolation.miru.json" href="data:application/json;base64,ewogImZvcm1hdCI6ICJtaXJ1LXByb2plY3QiLAogInZlcnNpb24iOiAxLAogInNhdmVkQXQiOiAiMjAyNi0wMS0wMVQwMDowMDowMC4wMDBaIiwKICJzb3VyY2UiOiB7CiAgIm5hbWUiOiAib2ZmaWNlcy5jc3YiLAogICJzaXplIjogMTY4MSwKICAic2hhMjU2IjogIjc0YWNlZTI5Y2YzMTI5NmE0Njg2MGU0NWIxNzVlZmZhYTk3YmMxMzRlNzc3YTg4YTIyNjcwNTk1MmI3NTc4MjEiLAogICJjb2x1bW5zIjogWwogICAi5oug54K5IiwKICAgIuS6uuWPoyjkuIfkuropIiwKICAgIuakheWtkOOBruaVsCIsCiAgICLoi6bmg4Xjga7ku7bmlbAiLAogICAiMeS4h+S6uuOBguOBn+OCiuOBruakheWtkCIsCiAgICIx5LiH5Lq644GC44Gf44KK44Gu6Ium5oOFIiwKICAgIuWupOa4qSIsCiAgICLmuoDotrPluqYiCiAgXQogfSwKICJkYXRhIjogewogICJlbmNvZGluZyI6ICJnemlwK2Jhc2U2NCIsCiAgImJ5dGVzIjogIkg0c0lBQUFBQUFBQUNtMVV6V3FVUVJDOEIvSWVDa1V6L1ROL2IyY2lRVEFIdlhoV01BUThHQVFoeE0zQmg5bGt6YzFYa0pwWjV3dmk4VXRxcTZ1cnF1ZjMvYy9ENWFkZjV6L3dzTnM5dnZ2ODR1SHV6Y051OXhLSHE0dkhyKy8zWnplSEQ5L3dkSGw5ZUgyeFA3dDV1TC9sdDA3VS91eDhmL1p4Zi82V3NJSC8zMy9tai9GNGMzVzQrNExEN3RYVDdmZkgzZlhweVJ5Y0ZPYlNVQldSWWRJYlZGcUhObkYrMWdVMFdKSkFhWENEaXp0VWNpV3d3TVYwQVIwaEhlcFFoVWtocXdXMEU5VVdLdURveUNCTkdUU1Y4L0lDWkhUSjhJQnhYRzR3Y1NPdXd4ZW9vRXFEWmFnTkVkVEVXUkp3S1F0V1VVUmhDVnFIQ3BqVXptK1hHZ3ZWa0tVczRSd212WkNNMHN1bXJNUFJVTGhjeGJCRjRSSkxsU2FFWk01UzV3U09heHczaVBxU3BRb3QwcEV6bkVDdUlUMFQyQkNTbGpJMVpJcFNvNWN3Q1ppS0ViTU5kU2lESk5PUTM0bk5NQk5GaUcxa0FTdVVseExxMEVmajYwQ1MwamJLUEEzSklGZGhNNG91d29VcXlNeTdUdHZhS0ZBaExCQVN5emF0c0N3VnJjR1pRdERmQ05hUFl6ZFhHb0l6MmFwS1J6SWhMRlZzTXp1VUpZdGpHWTJtNkFCU202K2hqTHdobHpseUNFeUZzRXEraGRLNTZBamZobnJHYnpISExrUE02TEhCYWRiczlpaXZqVTNYcVpoRGt6aTh3TmdNWGtBSzBoVVdZeHNiODFJS2xFMjBlc1RsdWNTNktNdW9qTjFtZmRPUVY0Z2puL2FGSzFOeWN5cDg1bkFlNjI3SFp4VnEvTEhDK2l5ZThkei9vV3V6S0RVaFJnR0N5V2IrY1ZSdjA5ZGhqVzlJUlk1NUZjb2VXQmtDMDByREV4cmRxTnpaUmRzUlZ5Zmhxb0J6LzhZU05NS09UNFR4VmtMU0V1amo5aXJuQmx0UW1VbHk4ckhYYTExMyt0SlJESFJEb2tOSDY4bWVWMndleUJMMG1KN28zMndKS3FzQ2pCNFZNV1BsM294a3k1UzVTS0JpUEtaRFVKdnUwT2FGcXZOWXM4OTNzZEZhSDBCK2J0RjdRK1hMeFplQ2hPVjQxT05wbExScDcxeXhvbVdHNmt4ZHBSUTQzeVo3OW5nRjN5YldlRnJMQjRkc2JhZzlQZmtET29ZQjRKRUdBQUE9IgogfSwKICJsb2FkIjogewogICJmb3JtYXQiOiAiYXV0byIsCiAgImVuY29kaW5nIjogImF1dG8iLAogICJzaGVldE5hbWUiOiBudWxsLAogICJzaGVldCI6IG51bGwsCiAgImhlYWRlciI6ICJ5ZXMiLAogICJoZWFkZXJSb3ciOiBudWxsLAogICJkYXRhUm93IjogbnVsbCwKICAiY29sTmFtZXMiOiBbXSwKICAidHoiOiAiSlNUIiwKICAiZnlTdGFydCI6IDQKIH0sCiAiY29sdW1ucyI6IFsKICB7CiAgICJpbmRleCI6IDAsCiAgICJzb3VyY2UiOiAi5oug54K5IiwKICAgIm5hbWUiOiAi5oug54K5IiwKICAgInR5cGUiOiAiY2F0ZWdvcnkiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDEsCiAgICJzb3VyY2UiOiAi5Lq65Y+jKOS4h+S6uikiLAogICAibmFtZSI6ICLkurrlj6Mo5LiH5Lq6KSIsCiAgICJ0eXBlIjogIm51bWJlciIsCiAgICJkdEZvcm1hdCI6IG51bGwKICB9LAogIHsKICAgImluZGV4IjogMiwKICAgInNvdXJjZSI6ICLmpIXlrZDjga7mlbAiLAogICAibmFtZSI6ICLmpIXlrZDjga7mlbAiLAogICAidHlwZSI6ICJudW1iZXIiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDMsCiAgICJzb3VyY2UiOiAi6Ium5oOF44Gu5Lu25pWwIiwKICAgIm5hbWUiOiAi6Ium5oOF44Gu5Lu25pWwIiwKICAgInR5cGUiOiAibnVtYmVyIiwKICAgImR0Rm9ybWF0IjogbnVsbAogIH0sCiAgewogICAiaW5kZXgiOiA0LAogICAic291cmNlIjogIjHkuIfkurrjgYLjgZ/jgorjga7mpIXlrZAiLAogICAibmFtZSI6ICIx5LiH5Lq644GC44Gf44KK44Gu5qSF5a2QIiwKICAgInR5cGUiOiAibnVtYmVyIiwKICAgImR0Rm9ybWF0IjogbnVsbAogIH0sCiAgewogICAiaW5kZXgiOiA1LAogICAic291cmNlIjogIjHkuIfkurrjgYLjgZ/jgorjga7oi6bmg4UiLAogICAibmFtZSI6ICIx5LiH5Lq644GC44Gf44KK44Gu6Ium5oOFIiwKICAgInR5cGUiOiAibnVtYmVyIiwKICAgImR0Rm9ybWF0IjogbnVsbAogIH0sCiAgewogICAiaW5kZXgiOiA2LAogICAic291cmNlIjogIuWupOa4qSIsCiAgICJuYW1lIjogIuWupOa4qSIsCiAgICJ0eXBlIjogIm51bWJlciIsCiAgICJkdEZvcm1hdCI6IG51bGwKICB9LAogIHsKICAgImluZGV4IjogNywKICAgInNvdXJjZSI6ICLmuoDotrPluqYiLAogICAibmFtZSI6ICLmuoDotrPluqYiLAogICAidHlwZSI6ICJudW1iZXIiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfQogXSwKICJjaGFydCI6IHsKICAiY2hhcnRUeXBlIjogInNjYXR0ZXIiLAogICJjaGFydFR5cGVSaWdodCI6ICJsaW5lIiwKICAieCI6ICLlrqTmuKkiLAogICJ5cyI6IFsKICAgewogICAgIm5hbWUiOiAi5rqA6Laz5bqmIiwKICAgICJyaWdodCI6IGZhbHNlCiAgIH0KICBdLAogICJhZ2ciOiAibm9uZSIsCiAgImFnZ1JpZ2h0IjogIm5vbmUiLAogICJidWNrZXQiOiAicmF3IiwKICAic3BsaXQiOiBudWxsLAogICJyYW5nZSI6IHsKICAgImZyb20iOiBudWxsLAogICAidG8iOiBudWxsCiAgfSwKICAiZmlsdGVycyI6IFsKICAgewogICAgImNvbCI6ICLlrqTmuKkiLAogICAgImtpbmQiOiAicmFuZ2UiLAogICAgInZhbHVlcyI6IG51bGwsCiAgICAibWluIjogbnVsbCwKICAgICJtYXgiOiAyNAogICB9CiAgXSwKICAiaGlzdG9ncmFtIjogewogICAicnVsZSI6ICJhdXRvIiwKICAgInZhbHVlIjogbnVsbCwKICAgInlNb2RlIjogImNvdW50IiwKICAgInN0YXJ0IjogbnVsbCwKICAgImN1bXVsYXRpdmUiOiBmYWxzZSwKICAgIm1lYW4iOiBmYWxzZSwKICAgIm1lZGlhbiI6IGZhbHNlCiAgfSwKICAiZGlzcGxheSI6IHsKICAgInR6IjogIkpTVCIsCiAgICJjYWxlbmRhciI6ICJncmVnb3JpYW4iCiAgfSwKICAibGFiZWxzIjogewogICAidGl0bGUiOiAiIiwKICAgInN1YnRpdGxlIjogIiIsCiAgICJ4VGl0bGUiOiAiIiwKICAgInlUaXRsZSI6ICIiLAogICAieTJUaXRsZSI6ICIiLAogICAibm90ZSI6ICIiLAogICAic291cmNlIjogIuaetuepuuOBruODh+ODvOOCvyIKICB9LAogICJsZWdlbmQiOiAidG9wIiwKICAiYmVnaW5BdFplcm8iOiBmYWxzZSwKICAic2hvd1BvaW50cyI6IGZhbHNlLAogICJnYXBGYWN0b3IiOiAzLAogICJhbmFseXNpcyI6IHsKICAgInF1YWRyYW50IjogZmFsc2UsCiAgICJjb3JyZWxhdGlvbiI6IHRydWUsCiAgICJyZWdyZXNzaW9uIjogdHJ1ZQogIH0sCiAgImNvbG9ycyI6IHt9LAogICJhbm5vdGF0aW9ucyI6IFtdLAogICJiZWZvcmVIaXN0IjogbnVsbAogfQp9Cg==">2 つ目のスナップショットを保存する</a> を押し、保存した <code>08-extrapolation.miru.json</code> を Miru の「スナップショットを開く」で開きます。(<a href="index.html#h-how">詳しい進め方</a>)</p>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/08-partial.svg" width="749" height="544" alt="室温24度以下の拠点の室温と満足度の散布図と、右上がりの回帰直線。相関係数は0.955">
+      <figcaption>24 ℃ 以下の拠点だけを見た場合</figcaption>
+    </figure>
+    <p>相関係数は <span data-check="offices.csv/室温,満足度?室温<=24 r">0.955</span> で、直線はよく当てはまっています。式は「満足度 = <span data-check="offices.csv/室温,満足度?室温<=24 slope">0.282</span> × 室温 − 2.06」です。この式に 30 ℃ を入れると、0.282 × 30 − 2.06 = <span data-check="offices.csv/室温,満足度?室温<=24 predict 30">6.4</span> になります。満足度は 5 が満点なので、ありえない値です。</p>
+    <div class="learn-try">
+      <ol>
+        <li>「絞り込み」を開き、室温の条件の「削除」を押します。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/08-all.svg" width="749" height="544" alt="すべての拠点の散布図。24度を超えると満足度は下がり、回帰直線はほぼ水平">
+      <figcaption>すべての拠点を見た場合</figcaption>
+    </figure>
+    <p>24 ℃ を超えると、満足度は下がっていました。<strong>データのない範囲でも同じ直線が続くとは限りません</strong>。全体に引いた直線も、山なりの関係を表せていません。</p>
+  </section>
+
+  <section aria-labelledby="h-idea">
+    <h2 id="h-idea">考え方</h2>
+    <h3>最小二乗法</h3>
+    <p>点の集まりに合う直線は、何本も引けそうに見えます。回帰直線は、<strong>それぞれの点と直線との縦のずれを 2 乗して合計した値が、最も小さくなる直線</strong>です。この決め方を<strong>最小二乗法</strong>といいます。縦のずれは<strong>残差</strong>といい、実際の値から予測の値を引いて求めます。</p>
+    <math display="block"><mtext>傾き</mtext><mo>=</mo><mfrac><mrow><mtext>X と Y の共分散</mtext></mrow><mrow><mtext>X の分散</mtext></mrow></mfrac></math>
+    <math display="block"><mtext>切片</mtext><mo>=</mo><mtext>Y の平均</mtext><mo>−</mo><mtext>傾き</mtext><mo>×</mo><mtext>X の平均</mtext></math>
+    <h3>結果の読み方</h3>
+    <dl>
+      <dt>傾き(回帰係数)</dt><dd>X が 1 増えたときの、Y の増え方。申請が 1 件増えると、作業時間は平均で <span data-check="monthly.csv/申請件数,作業時間 slope">0.531</span> 時間(約 32 分)増えます。</dd>
+      <dt>切片</dt><dd>X が 0 のときの Y の値。申請の数によらずかかる時間が <span data-check="monthly.csv/申請件数,作業時間 intercept">66.3</span> 時間ある、とも読めます。ただし、申請が 0 件に近い月のデータはないので、参考にとどめます。</dd>
+      <dt>決定係数 R²</dt><dd>Y のばらつきのうち、直線で説明できる割合。0 から 1 の値で、1 に近いほど点が直線の近くに集まります。ここでは <span data-check="monthly.csv/申請件数,作業時間 r2">0.849</span> なので、作業時間のばらつきの約 85% を申請件数で説明できます。X が 1 つのときは、相関係数の 2 乗(<span data-check="monthly.csv/申請件数,作業時間 r">0.922</span>²)と同じです。</dd>
+    </dl>
+    <h3>予測してよい範囲</h3>
+    <p>データにある申請件数は、<span data-check="monthly.csv/申請件数 min">248</span> 件から <span data-check="monthly.csv/申請件数 max">478</span> 件までです。この範囲の中での予測を<strong>内挿</strong>、外への予測を<strong>外挿</strong>といいます。外挿は当たるとは限りません。1,000 件の月があれば、人が足りずに残業や手戻りが増え、直線より長くかかるかもしれません。</p>
+    <h3>向きに注意する</h3>
+    <p>回帰直線は、X から Y を予測するための線です。X と Y を入れ替えると、別の直線になります。予測したい方を Y(縦軸)にします。また、直線がよく当てはまっても、X が Y の原因だとは限りません(第 7 章)。</p>
+    <div class="learn-note">
+      <p><strong>X 軸が年月のときの、Miru の回帰直線</strong></p>
+      <p>折れ線グラフや棒グラフにも回帰直線を引けます。X 軸が日時のとき、Miru の傾きは「1 日あたり」の増え方です。年度や月ごとにまとめた軸や、項目の軸では、左から 0, 1, 2 … と番号をつけて計算し、「1 項目あたり」と表示します。傾きを読むときは、何が 1 増えたときの値かを確かめます。</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-calc">
+    <h2 id="h-calc">電卓で確かめる</h2>
+    <p>第 7 章と同じ 5 件(書類数 X が 1, 2, 3, 4, 5、処理日数 Y が 3, 5, 4, 8, 10)で、回帰直線を求めます。平均は X が 3、Y が 6、差の積の合計は 17、X の差の 2 乗の合計は 10 でした。</p>
+    <ul>
+      <li>傾き: 17 ÷ 10 = <span data-check="pairs:1:3,2:5,3:4,4:8,5:10 slope">1.7</span></li>
+      <li>切片: 6 − 1.7 × 3 = <span data-check="pairs:1:3,2:5,3:4,4:8,5:10 intercept">0.9</span></li>
+      <li>書類が 4 件のときの予測: 1.7 × 4 + 0.9 = <span data-check="pairs:1:3,2:5,3:4,4:8,5:10 predict 4">7.7</span> 日</li>
+      <li>決定係数: 17² ÷ (10 × 34) = <span data-check="pairs:1:3,2:5,3:4,4:8,5:10 r2">0.85</span></li>
+    </ul>
+    <p>書類が 4 件の申請は、実際には 8 日かかっています。残差は 8 − 7.7 = 0.3 日です。</p>
+  </section>
+
+  <section aria-labelledby="h-pitfall">
+    <h2 id="h-pitfall">仕事での落とし穴</h2>
+    <ul>
+      <li><strong>予測を 1 つの数で言い切る</strong>: 「279 時間かかる」ではなく「280 時間前後。これまでの月では、直線から 20 時間ほどずれたこともある」のように、幅を添えます。</li>
+      <li><strong>データの範囲の外まで直線を延ばす</strong>: 予測に使った X の範囲を、必ず一緒に示します。</li>
+      <li><strong>前提が変わったのに同じ式を使う</strong>: システムの更新や制度の変更があれば、傾きも変わります。新しいデータで引き直します。</li>
+      <li><strong>R² が高ければ正しいと考える</strong>: 24 ℃ 以下だけのデータでは R² が 0.9 を超えましたが、全体の関係は違いました。散布図と、データの集め方も確かめます。</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-quiz">
+    <h2 id="h-quiz">確認問題</h2>
+    <div class="learn-quiz">
+      <h3>問 1</h3>
+      <p>「作業時間 = 0.531 × 申請件数 + 66.3」を使って、申請が 350 件の月の作業時間を予測してください。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p>0.531 × 350 + 66.3 ≒ <strong><span data-check="monthly.csv/申請件数,作業時間 predict 350">252</span> 時間</strong>です。350 件はデータの範囲に入っています。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 2</h3>
+      <p>申請が前の月より 40 件増えそうです。作業時間は、どれくらい増えると見込めますか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p>0.531 × 40 ≒ <strong>21 時間</strong>です。増える分だけを知りたいときは、切片は要りません。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 3</h3>
+      <p>ある月は申請が 400 件で、作業時間は 300 時間でした。残差を求めてください。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p>予測は約 279 時間なので、300 − 279 = <strong>約 21 時間</strong>です。件数から見込まれるより長くかかっています。理由があったのかを調べる手がかりになります。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 4</h3>
+      <p>相関係数が −0.8 のとき、決定係数はいくつですか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p>(−0.8)² = <strong>0.64</strong> です。Y のばらつきの 64% を直線で説明できます。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 5</h3>
+      <p>この式で「申請が 1,500 件に増えたときの作業時間」を予測してもよいですか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>そのまま使うべきではありません</strong>。データにある最大の 478 件を大きく超える外挿です。どうしても見積もりが要るなら、同じ関係が続くと仮定した値であることを明記します。</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <nav class="learn-nav learn-nav--end" aria-label="章の移動"><a href="07-correlation.html">前の章: 7. 相関</a><a href="index.html">目次へ戻る</a><a href="exercise.html">次の章: 演習</a></nav>
+</main>
+<footer class="app-footer"><div class="learn-container"><p>この教材のデータは架空のものです。</p></div></footer>
+</body>
+</html>

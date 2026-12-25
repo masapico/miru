@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>演習 | Miru で学ぶ統計の基礎</title>
+<link rel="stylesheet" href="../vendor/dads/global.css">
+<link rel="stylesheet" href="../vendor/dads/components/table/table.css">
+<link rel="stylesheet" href="../vendor/dads/components/accordion/accordion.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="learn.css">
+</head>
+<body>
+<a class="app-skip-link" href="#main">本文へ移動</a>
+<header class="app-header">
+  <div class="learn-container app-header__inner">
+    <div>
+      <p class="app-header__lead">Miru で学ぶ統計の基礎</p>
+      <h1 class="app-header__title">演習</h1>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="learn-container learn-main">
+  <nav class="learn-nav" aria-label="教材"><a href="index.html">目次へ戻る</a><a href="../index.html" target="_blank" rel="noopener">Miru を開く(別のタブ)</a></nav>
+
+  <p class="learn-question">電話の待ち時間を短くするには、何から手をつければよいか。改善案を 1 枚で報告する。</p>
+  <p>この章を終えると、次のことができるようになります。</p>
+  <ul>
+      <li>問いを立て、データを集め、分析して結論を出すまでを一通り行う</li>
+      <li>データの集め方から、言えることと言えないことを見分ける</li>
+      <li>グラフ 1 枚と短い文章で報告する</li>
+    </ul>
+
+  <section aria-labelledby="h-flow">
+    <h2 id="h-flow">進め方</h2>
+    <p>データを使って仕事の問題を解くときは、次の順に進めます。英語の頭文字をとって <strong>PPDAC サイクル</strong>と呼びます。結論から次の問いが生まれたら、また最初に戻ります。</p>
+    <div class="dads-table learn-table" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">段階</th><th class="dads-table__col-header" scope="col">すること</th><th class="dads-table__col-header" scope="col">この演習では</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">問題(Problem)</th><td>何を知りたいのかを決める</td><td>待ち時間が長いのは、いつ、どんな電話か</td></tr>
+          <tr><th scope="row">計画(Plan)</th><td>何をどう測るかを決める</td><td>電話 1 件ごとの記録を使う</td></tr>
+          <tr><th scope="row">データ(Data)</th><td>集めて、整える</td><td>列の型、空欄、外れ値を確かめる</td></tr>
+          <tr><th scope="row">分析(Analysis)</th><td>グラフと指標で調べる</td><td>分布、比較、関係を見る</td></tr>
+          <tr><th scope="row">結論(Conclusion)</th><td>分かったことと次の行動をまとめる</td><td>グラフ 1 枚と文章にする</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-collect">
+    <h2 id="h-collect">データの集め方</h2>
+    <p>分析の前に、そのデータが何を代表しているのかを確かめます。どんなに正しく計算しても、集め方が偏っていれば、結論も偏ります。</p>
+    <h3>全数調査と標本調査</h3>
+    <dl>
+      <dt>母集団</dt><dd>知りたい対象の全体。例: この窓口に電話したすべての人</dd>
+      <dt>全数調査</dt><dd>母集団のすべてを調べる方法。国勢調査が代表的な例です。</dd>
+      <dt>標本調査</dt><dd>母集団から一部(<strong>標本</strong>)を選んで調べ、全体を推し量る方法。選んだ個数を<strong>標本の大きさ</strong>といいます。</dd>
+      <dt>無作為抽出</dt><dd>母集団のどれもが同じ確率で選ばれるように、くじ引きのように選ぶ方法。乱数表やコンピュータの乱数を使います。</dd>
+    </dl>
+    <p>答えたい人だけが答えるアンケートは、無作為抽出ではありません。強い不満や満足がある人の回答が多くなりがちです。回答の数を増やしても、この偏りはなくなりません。</p>
+    <h3>観察研究と実験研究</h3>
+    <dl>
+      <dt>観察研究</dt><dd>起きたことをそのまま記録して調べる方法。日々の業務の記録はこちらです。相関は分かりますが、原因かどうかは言い切れません。</dd>
+      <dt>実験研究</dt><dd>条件を変えて、結果を比べる方法。何かを行う<strong>処理群</strong>と、行わない<strong>対照群</strong>を、無作為に分けて比べます。ほかの条件がそろうので、原因かどうかを確かめられます。</dd>
+    </dl>
+    <p>業務でも、「当番を増やす日と増やさない日をくじで決めて、待ち時間を比べる」という形で、小さな実験ができます。</p>
+  </section>
+
+  <section aria-labelledby="h-task">
+    <h2 id="h-task">やってみる</h2>
+    <p>2026 年 1 月から 3 月までの、電話対応の記録 <span data-check="calls.csv/待ち時間 n">320</span> 件を使います。スナップショットではなくデータのファイルを開き、グラフを最初から自分で作ります。</p>
+    <div class="learn-try">
+      <p><strong>準備</strong>: <a data-csv="calls.csv" download="calls.csv" href="data:text/csv;base64,77u/5Y+X5LuY5pelLOaZgumWk+W4ryznlKjku7Ys5b6F44Gh5pmC6ZaTLOWvvuW/nOaZgumWkyzmuoDotrPluqYNCjIwMjYtMDEtMDUsOeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMSw0LA0KMjAyNi0wMS0wNSwxMOaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMiwyLA0KMjAyNi0wMS0wNSwxMeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMiw1LA0KMjAyNi0wMS0wNSwxMuaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMTIsNSwzDQoyMDI2LTAxLTA1LDEz5pmC5Y+wLOabuOOBjeaWueOBruebuOirhywxMSwxMSwNCjIwMjYtMDEtMDUsMTTmmYLlj7As44Gd44Gu5LuWLDMsNSwNCjIwMjYtMDEtMDUsMTXmmYLlj7As44Gd44Gu5LuWLDIsOSwNCjIwMjYtMDEtMDUsMTbmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDIsMyw0DQoyMDI2LTAxLTA2LDnmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDEsNiwNCjIwMjYtMDEtMDYsMTHmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDEsNiwNCjIwMjYtMDEtMDYsMTbmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDQsNSwNCjIwMjYtMDEtMDcsMTHmmYLlj7As5pu444GN5pa544Gu55u46KuHLDMsMTcsNA0KMjAyNi0wMS0wNywxNeaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csNCw5LA0KMjAyNi0wMS0wNywxNuaZguWPsCzjgZ3jga7ku5YsMSw0LA0KMjAyNi0wMS0wOCw55pmC5Y+wLOabuOOBjeaWueOBruebuOirhywzLDE5LA0KMjAyNi0wMS0wOCw55pmC5Y+wLOabuOOBjeaWueOBruebuOirhywzLDEwLDQNCjIwMjYtMDEtMDgsOeaZguWPsCzjgZ3jga7ku5YsNSwxMCwyDQoyMDI2LTAxLTA4LDEw5pmC5Y+wLOabuOOBjeaWueOBruebuOirhywzLDEzLA0KMjAyNi0wMS0wOCwxMeaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMyw3LA0KMjAyNi0wMS0wOCwxMuaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMTgsNSwNCjIwMjYtMDEtMDgsMTLmmYLlj7As44Gd44Gu5LuWLDEwLDksMg0KMjAyNi0wMS0wOCwxM+aZguWPsCzjgZ3jga7ku5YsNSwzLA0KMjAyNi0wMS0wOCwxM+aZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sNyw0LA0KMjAyNi0wMS0wOCwxM+aZguWPsCzjgZ3jga7ku5YsMTEsOCwzDQoyMDI2LTAxLTA4LDE25pmC5Y+wLOabuOOBjeaWueOBruebuOirhywyLDcsDQoyMDI2LTAxLTA4LDE25pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSw0LDYsDQoyMDI2LTAxLTA5LDEw5pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwyLDUsDQoyMDI2LTAxLTA5LDEw5pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwyLDcsDQoyMDI2LTAxLTA5LDEy5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw1LDUsDQoyMDI2LTAxLTA5LDEz5pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw0LDEwLA0KMjAyNi0wMS0xMiwxMOaZguWPsCzjgZ3jga7ku5YsMTAsNiw0DQoyMDI2LTAxLTEyLDEx5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwyLDYsDQoyMDI2LTAxLTEyLDEy5pmC5Y+wLOabuOOBjeaWueOBruebuOirhywxOSwxNCwxDQoyMDI2LTAxLTEyLDEy5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwyMyw1LA0KMjAyNi0wMS0xMiwxM+aZguWPsCzmm7jjgY3mlrnjga7nm7joq4csOCw2LA0KMjAyNi0wMS0xMiwxNuaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMiw1LA0KMjAyNi0wMS0xMyw55pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw0LDQsDQoyMDI2LTAxLTEzLDnmmYLlj7As5pu444GN5pa544Gu55u46KuHLDMsMTAsDQoyMDI2LTAxLTEzLDE05pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwyLDMsDQoyMDI2LTAxLTEzLDE25pmC5Y+wLOabuOOBjeaWueOBruebuOirhywyLDE0LDQNCjIwMjYtMDEtMTQsOeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMiw0LA0KMjAyNi0wMS0xNCwxM+aZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sNCw1LDUNCjIwMjYtMDEtMTQsMTPmmYLlj7As44Gd44Gu5LuWLDksOSwNCjIwMjYtMDEtMTQsMTXmmYLlj7As44Gd44Gu5LuWLDEsNywNCjIwMjYtMDEtMTUsMTDmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDYsOCwNCjIwMjYtMDEtMTUsMTDmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDIsMywNCjIwMjYtMDEtMTUsMTPmmYLlj7As5pu444GN5pa544Gu55u46KuHLDEwLDEzLA0KMjAyNi0wMS0xNSwxNOaZguWPsCzjgZ3jga7ku5YsMSw0LA0KMjAyNi0wMS0xNiw55pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwyLDUsDQoyMDI2LTAxLTE2LDEy5pmC5Y+wLOabuOOBjeaWueOBruebuOirhywxMCwxMywNCjIwMjYtMDEtMTYsMTPmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDcsNywNCjIwMjYtMDEtMTYsMTTmmYLlj7As5pu444GN5pa544Gu55u46KuHLDEsMTMsNQ0KMjAyNi0wMS0xOSw55pmC5Y+wLOabuOOBjeaWueOBruebuOirhywxLDExLA0KMjAyNi0wMS0xOSwxMOaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csNSwxMCwNCjIwMjYtMDEtMTksMTDmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDIsNSw0DQoyMDI2LTAxLTE5LDEw5pmC5Y+wLOOBneOBruS7liwzLDEwLDMNCjIwMjYtMDEtMTksMTPmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDgsNSwzDQoyMDI2LTAxLTE5LDE25pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwyLDUsDQoyMDI2LTAxLTIwLDnmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDEsNCwNCjIwMjYtMDEtMjAsMTDmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDIsMywNCjIwMjYtMDEtMjAsMTHmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDEsNSwNCjIwMjYtMDEtMjAsMTHmmYLlj7As5pu444GN5pa544Gu55u46KuHLDIsNyw1DQoyMDI2LTAxLTIwLDEy5pmC5Y+wLOOBneOBruS7liw3LDksDQoyMDI2LTAxLTIwLDEz5pmC5Y+wLOabuOOBjeaWueOBruebuOirhywxMywxMywzDQoyMDI2LTAxLTIwLDEz5pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSw4LDYsDQoyMDI2LTAxLTIwLDE25pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwyLDExLA0KMjAyNi0wMS0yMSw55pmC5Y+wLOabuOOBjeaWueOBruebuOirhywyLDEwLA0KMjAyNi0wMS0yMSw55pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwyLDgsNA0KMjAyNi0wMS0yMSw55pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwyLDQsDQoyMDI2LTAxLTIxLDEw5pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSw0LDUsDQoyMDI2LTAxLTIxLDEy5pmC5Y+wLOabuOOBjeaWueOBruebuOirhywxNiwxMywNCjIwMjYtMDEtMjEsMTPmmYLlj7As5pu444GN5pa544Gu55u46KuHLDExLDExLDMNCjIwMjYtMDEtMjEsMTbmmYLlj7As44Gd44Gu5LuWLDIsMTEsNA0KMjAyNi0wMS0yMSwxNuaZguWPsCzjgZ3jga7ku5YsNCw1LDMNCjIwMjYtMDEtMjIsOeaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sNiwxMCwNCjIwMjYtMDEtMjIsMTLmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDksOSwNCjIwMjYtMDEtMjIsMTLmmYLlj7As44Gd44Gu5LuWLDE4LDUsMw0KMjAyNi0wMS0yMiwxNOaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMyw4LA0KMjAyNi0wMS0yMyw55pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwxLDIsNA0KMjAyNi0wMS0yMywxMeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sNCw1LA0KMjAyNi0wMS0yMywxMuaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sNSw0LA0KMjAyNi0wMS0yMywxNOaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMiw1LA0KMjAyNi0wMS0yMywxNeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMyw0LA0KMjAyNi0wMS0yMywxNuaZguWPsCzjgZ3jga7ku5YsMiw3LA0KMjAyNi0wMS0yNiwxMeaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sMSw2LA0KMjAyNi0wMS0yNiwxMuaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sMjAsNiwyDQoyMDI2LTAxLTI2LDE15pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwzLDUsDQoyMDI2LTAxLTI3LDEw5pmC5Y+wLOabuOOBjeaWueOBruebuOirhywyLDEzLA0KMjAyNi0wMS0yNywxMeaZguWPsCzjgZ3jga7ku5YsMiwxMCw1DQoyMDI2LTAxLTI3LDEz5pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw1LDcsMw0KMjAyNi0wMS0yNywxM+aZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMTIsNiwxDQoyMDI2LTAxLTI3LDE15pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwzLDMsDQoyMDI2LTAxLTI4LDEw5pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwxMSw0LDMNCjIwMjYtMDEtMjgsMTDmmYLlj7As5pu444GN5pa544Gu55u46KuHLDIsMTIsDQoyMDI2LTAxLTI4LDEz5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwxOCwyLDMNCjIwMjYtMDEtMjgsMTXmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDEsNCwNCjIwMjYtMDEtMjgsMTbmmYLlj7As44Gd44Gu5LuWLDUsNyw0DQoyMDI2LTAxLTI5LDEz5pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSw2LDQsDQoyMDI2LTAxLTI5LDE05pmC5Y+wLOabuOOBjeaWueOBruebuOirhywzLDksNA0KMjAyNi0wMS0yOSwxNOaZguWPsCzjgZ3jga7ku5YsMiwzLA0KMjAyNi0wMS0yOSwxNuaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMSw1LA0KMjAyNi0wMS0zMCwxMOaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csNywxMCwNCjIwMjYtMDEtMzAsMTDmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDUsNCwNCjIwMjYtMDEtMzAsMTHmmYLlj7As5pu444GN5pa544Gu55u46KuHLDQsMTIsDQoyMDI2LTAxLTMwLDEy5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw3LDQsMw0KMjAyNi0wMS0zMCwxNOaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMiwxNywNCjIwMjYtMDEtMzAsMTTmmYLlj7As44Gd44Gu5LuWLDcsOCwNCjIwMjYtMDEtMzAsMTbmmYLlj7As44Gd44Gu5LuWLDIsOSwNCjIwMjYtMDItMDIsMTHmmYLlj7As5pu444GN5pa544Gu55u46KuHLDIsOCwNCjIwMjYtMDItMDIsMTLmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDE5LDUsDQoyMDI2LTAyLTAyLDEy5pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw0LDEzLA0KMjAyNi0wMi0wMiwxNuaZguWPsCzjgZ3jga7ku5YsMiw3LA0KMjAyNi0wMi0wMyw55pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwxLDcsNA0KMjAyNi0wMi0wMywxMuaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sMTYsNSwzDQoyMDI2LTAyLTAzLDEy5pmC5Y+wLOOBneOBruS7liwxOSw5LDENCjIwMjYtMDItMDMsMTTmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDIsOSwNCjIwMjYtMDItMDMsMTXmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDQsNSwNCjIwMjYtMDItMDQsOeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMSwzLA0KMjAyNi0wMi0wNCwxMeaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sMyw1LA0KMjAyNi0wMi0wNCwxM+aZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sOCw2LA0KMjAyNi0wMi0wNCwxNOaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sNCw2LDMNCjIwMjYtMDItMDQsMTTmmYLlj7As44Gd44Gu5LuWLDEsNCwNCjIwMjYtMDItMDQsMTXmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDMsNyw0DQoyMDI2LTAyLTA1LDEz5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw1LDMsDQoyMDI2LTAyLTA1LDE05pmC5Y+wLOabuOOBjeaWueOBruebuOirhywyLDUsDQoyMDI2LTAyLTA2LDnmmYLlj7As5pu444GN5pa544Gu55u46KuHLDIsMTUsNQ0KMjAyNi0wMi0wNiwxMOaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sMiw1LA0KMjAyNi0wMi0wNiwxMOaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sNCw5LA0KMjAyNi0wMi0wNiwxMuaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMTUsMTAsMw0KMjAyNi0wMi0wNiwxNeaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sNCw1LA0KMjAyNi0wMi0wNiwxNeaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sMiw3LDMNCjIwMjYtMDItMDksOeaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sMywyLA0KMjAyNi0wMi0wOSwxMOaZguWPsCzjgZ3jga7ku5YsMywyLA0KMjAyNi0wMi0wOSwxMOaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMiw3LDQNCjIwMjYtMDItMDksMTTmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDEsMiw1DQoyMDI2LTAyLTEwLDnmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDIsNSwNCjIwMjYtMDItMTAsOeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMyw0LA0KMjAyNi0wMi0xMCw55pmC5Y+wLOabuOOBjeaWueOBruebuOirhywyLDEwLA0KMjAyNi0wMi0xMCwxMOaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMywzLA0KMjAyNi0wMi0xMCwxMeaZguWPsCzjgZ3jga7ku5YsMSwxMiwNCjIwMjYtMDItMTAsMTPmmYLlj7As44Gd44Gu5LuWLDcsNywNCjIwMjYtMDItMTAsMTbmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDIsNCwNCjIwMjYtMDItMTEsOeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMywyLA0KMjAyNi0wMi0xMSwxMOaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMywxMiwNCjIwMjYtMDItMTEsMTHmmYLlj7As44Gd44Gu5LuWLDMsNiwNCjIwMjYtMDItMTEsMTLmmYLlj7As5pu444GN5pa544Gu55u46KuHLDYsMTEsDQoyMDI2LTAyLTExLDEz5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw4LDUsDQoyMDI2LTAyLTExLDEz5pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw5LDExLA0KMjAyNi0wMi0xMSwxM+aZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sNyw2LA0KMjAyNi0wMi0xMSwxNOaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMSw1LA0KMjAyNi0wMi0xMiw55pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwxLDIsDQoyMDI2LTAyLTEyLDEx5pmC5Y+wLOOBneOBruS7liwzLDksNA0KMjAyNi0wMi0xMiwxM+aZguWPsCzmm7jjgY3mlrnjga7nm7joq4csOSw5LDMNCjIwMjYtMDItMTIsMTTmmYLlj7As5pu444GN5pa544Gu55u46KuHLDIsMTQsDQoyMDI2LTAyLTEyLDE05pmC5Y+wLOabuOOBjeaWueOBruebuOirhywyLDEzLDQNCjIwMjYtMDItMTMsMTHmmYLlj7As44Gd44Gu5LuWLDIsNCw0DQoyMDI2LTAyLTEzLDEy5pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw1LDE0LA0KMjAyNi0wMi0xMywxNeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMywzLA0KMjAyNi0wMi0xNiw55pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw0LDEzLA0KMjAyNi0wMi0xNiw55pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw1LDEyLA0KMjAyNi0wMi0xNiwxMOaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sNiw0LA0KMjAyNi0wMi0xNiwxMuaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sNyw1LA0KMjAyNi0wMi0xNiwxMuaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csNiw5LA0KMjAyNi0wMi0xNiwxM+aZguWPsCzmm7jjgY3mlrnjga7nm7joq4csOSwxNCwNCjIwMjYtMDItMTYsMTbmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDQsMiwNCjIwMjYtMDItMTcsOeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMSw1LA0KMjAyNi0wMi0xNywxMOaZguWPsCzjgZ3jga7ku5YsMywxMSwNCjIwMjYtMDItMTcsMTDmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDYsMywNCjIwMjYtMDItMTcsMTHmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDEsNSwNCjIwMjYtMDItMTcsMTLmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDcsMywNCjIwMjYtMDItMTcsMTPmmYLlj7As5pu444GN5pa544Gu55u46KuHLDEyLDcsMw0KMjAyNi0wMi0xNywxM+aZguWPsCzmm7jjgY3mlrnjga7nm7joq4csNyw5LA0KMjAyNi0wMi0xOCw55pmC5Y+wLOabuOOBjeaWueOBruebuOirhywyLDksDQoyMDI2LTAyLTE4LDEw5pmC5Y+wLOOBneOBruS7liw1LDIsNA0KMjAyNi0wMi0xOCwxMOaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMyw1LA0KMjAyNi0wMi0xOCwxMOaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csNiwxMiwNCjIwMjYtMDItMTgsMTHmmYLlj7As5pu444GN5pa544Gu55u46KuHLDIsMTEsDQoyMDI2LTAyLTE4LDE15pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwyLDYsNQ0KMjAyNi0wMi0xOCwxNeaZguWPsCzjgZ3jga7ku5YsMSw2LDUNCjIwMjYtMDItMTgsMTbmmYLlj7As44Gd44Gu5LuWLDIsNiwNCjIwMjYtMDItMTksOeaZguWPsCzjgZ3jga7ku5YsMiwxMCwNCjIwMjYtMDItMTksMTHmmYLlj7As5pu444GN5pa544Gu55u46KuHLDMsMTMsDQoyMDI2LTAyLTE5LDEx5pmC5Y+wLOOBneOBruS7liwzLDYsNA0KMjAyNi0wMi0xOSwxM+aZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sMTIsNywNCjIwMjYtMDItMjAsMTDmmYLlj7As5pu444GN5pa544Gu55u46KuHLDIsOCwNCjIwMjYtMDItMjAsMTDmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDMsMiwNCjIwMjYtMDItMjAsMTDmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDIsNiw1DQoyMDI2LTAyLTIwLDEx5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwxLDIsNQ0KMjAyNi0wMi0yMCwxNeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMSw0LA0KMjAyNi0wMi0yMCwxNeaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sMSwyLA0KMjAyNi0wMi0yMCwxNuaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMSw5LA0KMjAyNi0wMi0yMCwxNuaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMiw4LA0KMjAyNi0wMi0yMywxMOaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMyw0LA0KMjAyNi0wMi0yMywxMeaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sMiw2LA0KMjAyNi0wMi0yMywxMuaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sNSw2LDMNCjIwMjYtMDItMjMsMTPmmYLlj7As5pu444GN5pa544Gu55u46KuHLDMyLDE0LDENCjIwMjYtMDItMjMsMTTmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDMsNywNCjIwMjYtMDItMjMsMTbmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDEsNiw0DQoyMDI2LTAyLTI0LDnmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDEsNiwNCjIwMjYtMDItMjQsMTPmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDE3LDgsNA0KMjAyNi0wMi0yNSw55pmC5Y+wLOabuOOBjeaWueOBruebuOirhywzLDE2LA0KMjAyNi0wMi0yNSwxMeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMSwzLA0KMjAyNi0wMi0yNSwxM+aZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sNCw1LA0KMjAyNi0wMi0yNSwxNOaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sNSwzLA0KMjAyNi0wMi0yNiwxMeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMiw1LA0KMjAyNi0wMi0yNiwxM+aZguWPsCzmm7jjgY3mlrnjga7nm7joq4csNywxMCwNCjIwMjYtMDItMjYsMTTmmYLlj7As5pu444GN5pa544Gu55u46KuHLDIsMTAsDQoyMDI2LTAyLTI3LDEw5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw0LDMsDQoyMDI2LTAyLTI3LDEx5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwxLDUsDQoyMDI2LTAyLTI3LDEx5pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwxLDYsDQoyMDI2LTAyLTI3LDEx5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwyLDQsDQoyMDI2LTAyLTI3LDE15pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwyLDQsDQoyMDI2LTAyLTI3LDE25pmC5Y+wLOOBneOBruS7liwxLDExLA0KMjAyNi0wMy0wMiw55pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw0LDEwLA0KMjAyNi0wMy0wMiwxMeaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMSw2LA0KMjAyNi0wMy0wMiwxM+aZguWPsCzjgZ3jga7ku5YsNiw0LA0KMjAyNi0wMy0wMiwxM+aZguWPsCzmm7jjgY3mlrnjga7nm7joq4csOSwxMywNCjIwMjYtMDMtMDIsMTPmmYLlj7As5pu444GN5pa544Gu55u46KuHLDcsNiw0DQoyMDI2LTAzLTAyLDEz5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwxNSw0LDINCjIwMjYtMDMtMDMsOeaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMSw5LDQNCjIwMjYtMDMtMDMsMTDmmYLlj7As44Gd44Gu5LuWLDUsMTMsDQoyMDI2LTAzLTAzLDEw5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwyLDQsDQoyMDI2LTAzLTAzLDEw5pmC5Y+wLOOBneOBruS7liw0LDEyLDMNCjIwMjYtMDMtMDMsMTDmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDEwLDMsNA0KMjAyNi0wMy0wMywxM+aZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMTgsMTIsMw0KMjAyNi0wMy0wMywxNeaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMiwxNSwNCjIwMjYtMDMtMDQsMTDmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDMsNSw0DQoyMDI2LTAzLTA0LDEz5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwzNSw1LDENCjIwMjYtMDMtMDQsMTTmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDIsNSwNCjIwMjYtMDMtMDUsMTDmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDMsNyw1DQoyMDI2LTAzLTA1LDEw5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw3LDIsNA0KMjAyNi0wMy0wNSwxMuaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csOSwxOSwzDQoyMDI2LTAzLTA1LDE05pmC5Y+wLOOBneOBruS7liw2LDcsDQoyMDI2LTAzLTA1LDE25pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw0LDEsDQoyMDI2LTAzLTA2LDEx5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwyLDUsDQoyMDI2LTAzLTA2LDEx5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw0LDMsDQoyMDI2LTAzLTA2LDE05pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw0LDMsNA0KMjAyNi0wMy0wOSw55pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw1LDksDQoyMDI2LTAzLTA5LDEw5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw2LDUsDQoyMDI2LTAzLTA5LDEy5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw5LDYsMw0KMjAyNi0wMy0wOSwxMuaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMTUsMTIsDQoyMDI2LTAzLTA5LDEz5pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw4LDE0LA0KMjAyNi0wMy0wOSwxM+aZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sNCw1LDQNCjIwMjYtMDMtMDksMTPmmYLlj7As5pu444GN5pa544Gu55u46KuHLDcsMTAsDQoyMDI2LTAzLTA5LDE05pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwxLDQsDQoyMDI2LTAzLTA5LDE15pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwyLDcsDQoyMDI2LTAzLTEwLDnmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDIsMSwNCjIwMjYtMDMtMTAsMTDmmYLlj7As5pu444GN5pa544Gu55u46KuHLDUsMTIsDQoyMDI2LTAzLTEwLDEw5pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwzLDEwLDMNCjIwMjYtMDMtMTAsMTHmmYLlj7As5pu444GN5pa544Gu55u46KuHLDIsMTUsDQoyMDI2LTAzLTEwLDEx5pmC5Y+wLOabuOOBjeaWueOBruebuOirhywxLDksDQoyMDI2LTAzLTEwLDEy5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwxNCw3LDMNCjIwMjYtMDMtMTAsMTPmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDQsMiwNCjIwMjYtMDMtMTAsMTPmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDEzLDUsMw0KMjAyNi0wMy0xMSw55pmC5Y+wLOabuOOBjeaWueOBruebuOirhywyLDEzLA0KMjAyNi0wMy0xMSwxMOaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMiwxNCwNCjIwMjYtMDMtMTEsMTHmmYLlj7As5pu444GN5pa544Gu55u46KuHLDIsMTIsDQoyMDI2LTAzLTExLDE05pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwxLDgsDQoyMDI2LTAzLTEyLDnmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDEsNywNCjIwMjYtMDMtMTIsOeaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMiwxMCwNCjIwMjYtMDMtMTIsMTDmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDMsNiwNCjIwMjYtMDMtMTIsMTDmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDMsNSwNCjIwMjYtMDMtMTIsMTHmmYLlj7As5pu444GN5pa544Gu55u46KuHLDEsMTIsNQ0KMjAyNi0wMy0xMiwxMuaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sNiw2LA0KMjAyNi0wMy0xMiwxM+aZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMjMsMTIsDQoyMDI2LTAzLTEyLDEz5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwxMCw1LA0KMjAyNi0wMy0xMiwxM+aZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMTUsMTQsMg0KMjAyNi0wMy0xMiwxNeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sNCw1LA0KMjAyNi0wMy0xMyw55pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwyLDcsDQoyMDI2LTAzLTEzLDEx5pmC5Y+wLOOBneOBruS7liwyLDUsDQoyMDI2LTAzLTEzLDEy5pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw0LDEyLA0KMjAyNi0wMy0xMywxMuaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csMTMsMTQsDQoyMDI2LTAzLTEzLDE05pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw1LDMsDQoyMDI2LTAzLTE2LDEw5pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw3LDEzLDMNCjIwMjYtMDMtMTYsMTDmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDksOCwNCjIwMjYtMDMtMTYsMTLmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDUsMSw0DQoyMDI2LTAzLTE2LDEy5pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw4LDExLA0KMjAyNi0wMy0xNiwxM+aZguWPsCzjgZ3jga7ku5YsNCw1LA0KMjAyNi0wMy0xNiwxM+aZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sNCw0LA0KMjAyNi0wMy0xNywxMOaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sNyw5LA0KMjAyNi0wMy0xNywxMeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMSw2LA0KMjAyNi0wMy0xNywxMuaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sMTQsOCwNCjIwMjYtMDMtMTgsOeaZguWPsCzjgZ3jga7ku5YsMiwxMSw0DQoyMDI2LTAzLTE4LDnmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDEsOSwNCjIwMjYtMDMtMTgsMTTmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDIsMTEsNA0KMjAyNi0wMy0xOSwxMOaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csNiwxMiwNCjIwMjYtMDMtMTksMTTmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDEsNywNCjIwMjYtMDMtMTksMTXmmYLlj7As44Gd44Gu5LuWLDIsOCwNCjIwMjYtMDMtMjAsMTDmmYLlj7As5pu444GN5pa544Gu55u46KuHLDExLDE1LDINCjIwMjYtMDMtMjAsMTHmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDYsNSwNCjIwMjYtMDMtMjAsMTLmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDcsNSw0DQoyMDI2LTAzLTIwLDE15pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwyLDQsDQoyMDI2LTAzLTIwLDE25pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw1LDUsMw0KMjAyNi0wMy0yMywxMuaZguWPsCzlv4XopoHmm7jpoZ7jga7norroqo0sNSw2LA0KMjAyNi0wMy0yNCwxMOaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMywxLDMNCjIwMjYtMDMtMjQsMTHmmYLlj7As5b+F6KaB5pu46aGe44Gu56K66KqNLDIsNSw0DQoyMDI2LTAzLTI0LDEx5pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwyLDUsDQoyMDI2LTAzLTI0LDEy5pmC5Y+wLOabuOOBjeaWueOBruebuOirhywyOCwxMSwNCjIwMjYtMDMtMjQsMTLmmYLlj7As5pu444GN5pa544Gu55u46KuHLDgsMTAsDQoyMDI2LTAzLTI0LDEz5pmC5Y+wLOabuOOBjeaWueOBruebuOirhywxOCwxMSwyDQoyMDI2LTAzLTI0LDE05pmC5Y+wLOW/heimgeabuOmhnuOBrueiuuiqjSwyLDcsDQoyMDI2LTAzLTI0LDE25pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw0LDExLA0KMjAyNi0wMy0yNSw55pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw0LDYsDQoyMDI2LTAzLTI1LDEw5pmC5Y+wLOabuOOBjeaWueOBruebuOirhyw2LDEyLA0KMjAyNi0wMy0yNSwxMOaZguWPsCzmm7jjgY3mlrnjga7nm7joq4csNiw3LA0KMjAyNi0wMy0yNSwxMeaZguWPsCzjgZ3jga7ku5YsMSw3LA0KMjAyNi0wMy0yNSwxMuaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMTIsNSwzDQoyMDI2LTAzLTI1LDEy5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwyMiwzLDENCjIwMjYtMDMtMjUsMTTmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDIsNCwNCjIwMjYtMDMtMjUsMTXmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDMsMywNCjIwMjYtMDMtMjYsOeaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMiwzLA0KMjAyNi0wMy0yNiwxMOaZguWPsCzjgZ3jga7ku5YsMyw3LA0KMjAyNi0wMy0yNiwxMuaZguWPsCzpgLLjgb/lhbflkIjjga7norroqo0sMTMsMywzDQoyMDI2LTAzLTI2LDEy5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSw1LDQsNA0KMjAyNi0wMy0yNiwxM+aZguWPsCzjgZ3jga7ku5YsMTQsOCwNCjIwMjYtMDMtMjYsMTTmmYLlj7As44Gd44Gu5LuWLDEsMiwNCjIwMjYtMDMtMjcsMTHmmYLlj7As6YCy44G/5YW35ZCI44Gu56K66KqNLDEsMyw1DQoyMDI2LTAzLTI3LDEx5pmC5Y+wLOOBneOBruS7liwxLDksDQoyMDI2LTAzLTI3LDEz5pmC5Y+wLOmAsuOBv+WFt+WQiOOBrueiuuiqjSwxMyw1LDMNCjIwMjYtMDMtMjcsMTTmmYLlj7As44Gd44Gu5LuWLDIsOSwNCg==">演習のデータを保存する</a> を押します。Miru の「1. データを読み込む」でファイルを選ぶか、点線のエリアにドラッグ＆ドロップして、保存した <code>calls.csv</code> を開きます。</p>
+    </div>
+    <div class="dads-table learn-table" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">列</th><th class="dads-table__col-header" scope="col">内容</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">受付日</th><td>電話を受けた日</td></tr>
+          <tr><th scope="row">時間帯</th><td>電話を受けた時間帯</td></tr>
+          <tr><th scope="row">用件</th><td>電話の内容</td></tr>
+          <tr><th scope="row">待ち時間</th><td>つながるまでに待った時間(分)</td></tr>
+          <tr><th scope="row">対応時間</th><td>話していた時間(分)</td></tr>
+          <tr><th scope="row">満足度</th><td>電話の後の任意のアンケート(1〜5)。答えなかった人は空欄</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="learn-try">
+      <ol>
+        <li><strong>データを確かめる</strong>: 列の型は正しいか。空欄の多い列はどれか。</li>
+        <li><strong>分布を見る</strong>: 待ち時間は、どう散らばっているか。平均と中央値は近いか。</li>
+        <li><strong>比べる</strong>: 時間帯や用件で分けると、待ち時間に差はあるか。件数の多さで説明できるか。</li>
+        <li><strong>関係を見る</strong>: 待ち時間と満足度に関係はあるか。その値は、電話した人全体に当てはまるか。</li>
+        <li><strong>1 枚にまとめる</strong>: 言いたいことが最も伝わるグラフを 1 つ選び、タイトル・注記・出典を入れて「PNG保存」で保存します。</li>
+        <li><strong>文章にする</strong>: 結論、根拠、考えられる原因、提案、注意を 1〜2 文ずつ書きます。</li>
+        <li><strong>残す</strong>: 「スナップショットを保存」で保存すると、後から同じグラフを開いて直せます。</li>
+      </ol>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-answer">
+    <h2 id="h-answer">解答例</h2>
+    <p>自分の報告ができてから開いてください。答えは 1 つではありません。</p>
+    <details class="dads-accordion">
+      <summary class="dads-accordion__summary">
+        <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+        解答例を見る
+      </summary>
+      <div class="dads-accordion__content">
+    <h3>分布を見る</h3>
+    <p>「グラフの種類」を <strong>ヒストグラム</strong>、「分布を見る列(横軸)」を <strong>待ち時間</strong> にします。</p>
+    <figure class="learn-figure">
+      <img src="images/exercise-wait.svg" width="749" height="544" alt="待ち時間のヒストグラム。4分未満に集まり、右に長い裾がある">
+      <figcaption>待ち時間の分布</figcaption>
+    </figure>
+    <p>平均は <span data-check="calls.csv/待ち時間 mean">5.2</span> 分、中央値は <span data-check="calls.csv/待ち時間 median">3</span> 分です。多くの電話は数分でつながりますが、最も長い電話は <span data-check="calls.csv/待ち時間 max">35</span> 分待っています。右に裾が長いので、「平均 5 分」だけでは、長く待った人のことが伝わりません。</p>
+    <h3>時間帯で分ける</h3>
+    <p>「グラフの種類」を <strong>棒</strong>、「X 軸(横軸)」を <strong>時間帯</strong>、「集計」を <strong>平均</strong> にして、「Y 軸(縦軸)に表示する数値」は <strong>待ち時間</strong> だけにします。件数は「集計」を <strong>件数</strong> にすると分かります。</p>
+    <div class="dads-table learn-table learn-table--num" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">時間帯</th><th class="dads-table__col-header" scope="col">件数</th><th class="dads-table__col-header" scope="col">待ち時間の平均(分)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">9 時台</th><td data-check="calls.csv/待ち時間?時間帯=9時台 n">44</td><td data-check="calls.csv/待ち時間?時間帯=9時台 mean">2.3</td></tr>
+          <tr><th scope="row">10 時台</th><td data-check="calls.csv/待ち時間?時間帯=10時台 n">56</td><td data-check="calls.csv/待ち時間?時間帯=10時台 mean">4.4</td></tr>
+          <tr><th scope="row">11 時台</th><td data-check="calls.csv/待ち時間?時間帯=11時台 n">43</td><td data-check="calls.csv/待ち時間?時間帯=11時台 mean">2.0</td></tr>
+          <tr><th scope="row">12 時台</th><td data-check="calls.csv/待ち時間?時間帯=12時台 n">43</td><td data-check="calls.csv/待ち時間?時間帯=12時台 mean">11.3</td></tr>
+          <tr><th scope="row">13 時台</th><td data-check="calls.csv/待ち時間?時間帯=13時台 n">52</td><td data-check="calls.csv/待ち時間?時間帯=13時台 mean">10.3</td></tr>
+          <tr><th scope="row">14 時台</th><td data-check="calls.csv/待ち時間?時間帯=14時台 n">33</td><td data-check="calls.csv/待ち時間?時間帯=14時台 mean">2.4</td></tr>
+          <tr><th scope="row">15 時台</th><td data-check="calls.csv/待ち時間?時間帯=15時台 n">23</td><td data-check="calls.csv/待ち時間?時間帯=15時台 mean">2.4</td></tr>
+          <tr><th scope="row">16 時台</th><td data-check="calls.csv/待ち時間?時間帯=16時台 n">26</td><td data-check="calls.csv/待ち時間?時間帯=16時台 mean">2.5</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>12 時台と 13 時台だけが 10 分を超えています。件数が最も多いのは 10 時台(<span data-check="calls.csv/待ち時間?時間帯=10時台 n">56</span> 件)ですが、待ち時間は <span data-check="calls.csv/待ち時間?時間帯=10時台 mean">4.4</span> 分です。<strong>電話の多さだけでは、昼の待ち時間の長さを説明できません</strong>。</p>
+    <h3>用件で分ける</h3>
+    <div class="dads-table learn-table learn-table--num" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">用件</th><th class="dads-table__col-header" scope="col">件数</th><th class="dads-table__col-header" scope="col">待ち時間の平均(分)</th><th class="dads-table__col-header" scope="col">対応時間の平均(分)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">書き方の相談</th><td data-check="calls.csv/待ち時間?用件=書き方の相談 n">96</td><td data-check="calls.csv/待ち時間?用件=書き方の相談 mean">6.2</td><td data-check="calls.csv/対応時間?用件=書き方の相談 mean">11.3</td></tr>
+          <tr><th scope="row">進み具合の確認</th><td data-check="calls.csv/待ち時間?用件=進み具合の確認 n">111</td><td data-check="calls.csv/待ち時間?用件=進み具合の確認 mean">4.9</td><td data-check="calls.csv/対応時間?用件=進み具合の確認 mean">4.1</td></tr>
+          <tr><th scope="row">必要書類の確認</th><td data-check="calls.csv/待ち時間?用件=必要書類の確認 n">61</td><td data-check="calls.csv/待ち時間?用件=必要書類の確認 mean">4.8</td><td data-check="calls.csv/対応時間?用件=必要書類の確認 mean">6.4</td></tr>
+          <tr><th scope="row">その他</th><td data-check="calls.csv/待ち時間?用件=その他 n">52</td><td data-check="calls.csv/待ち時間?用件=その他 mean">4.3</td><td data-check="calls.csv/対応時間?用件=その他 mean">7.3</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>用件による待ち時間の差は、時間帯による差よりずっと小さくなっています。一方、対応時間は「書き方の相談」が最も長くなっています。</p>
+    <h3>満足度との関係を見る</h3>
+    <p>「X 軸(横軸)」を <strong>待ち時間</strong>、「グラフの種類」を <strong>散布図</strong>、「Y 軸(縦軸)に表示する数値」を <strong>満足度</strong> だけにして、「分析」の <strong>相関係数</strong> にチェックを入れます。</p>
+    <figure class="learn-figure">
+      <img src="images/exercise-satisfaction.svg" width="749" height="544" alt="待ち時間と満足度の散布図。右下がりで、相関係数は-0.767">
+      <figcaption>待ち時間が長いほど、満足度が低い</figcaption>
+    </figure>
+    <p>相関係数は <span data-check="calls.csv/待ち時間,満足度 r">-0.767</span> で、待ち時間が長い人ほど満足度が低い傾向があります。ただし、アンケートに答えたのは <span data-check="calls.csv/待ち時間 n">320</span> 件のうち <span data-check="calls.csv/満足度 n">92</span> 件だけです。答えた人の待ち時間は平均 <span data-check="calls.csv/待ち時間?満足度>=1 mean">7.6</span> 分で、全体の <span data-check="calls.csv/待ち時間 mean">5.2</span> 分より長くなっています。長く待った人ほど答えやすかったと考えられるので、満足度の平均 <span data-check="calls.csv/満足度 mean">3.4</span> を、電話した人全体の満足度とは言えません。</p>
+    <h3>1 枚にまとめる</h3>
+    <figure class="learn-figure">
+      <img src="images/exercise-report.svg" width="749" height="544" alt="時間帯ごとの件数の棒グラフと待ち時間の平均の折れ線。待ち時間は12時台と13時台に高い">
+      <figcaption>報告に使うグラフ。タイトルに結論を、注記に対象を書く</figcaption>
+    </figure>
+    <p>「X 軸(横軸)」を <strong>時間帯</strong> にし、左軸に件数の棒、右軸に待ち時間の平均の折れ線を描きました(第 2 章の複合グラフと同じ手順です)。「表示オプション」で <strong>縦軸を 0 から始める</strong> にチェックを入れ、「タイトル・ラベル」でタイトル・右軸の名前・注記・出典を入れています。時間帯は順番のある項目なので、折れ線でつないでもかまいません。</p>
+    <h3>報告の文章の例</h3>
+    <ul>
+      <li><strong>結論</strong>: 電話の待ち時間は、12・13 時台に平均 10 分を超え、ほかの時間帯の 2 倍以上になっています。</li>
+      <li><strong>根拠</strong>: 2026 年 1〜3 月の 320 件の記録では、件数が最も多い 10 時台の待ち時間は平均 4.4 分でした。件数の多さだけでは、昼の待ち時間を説明できません。</li>
+      <li><strong>考えられる原因</strong>: 昼の休憩で、対応できる職員が減っている可能性があります。職員の数はこの記録にないので、当番表で確かめます。</li>
+      <li><strong>提案</strong>: 12〜14 時の当番を 1 人増やす取り組みを 1 か月試し、増やさない日と待ち時間を比べます。</li>
+      <li><strong>注意</strong>: 満足度は回答した 92 件だけの値で、長く待った人の割合が多いため、参考にとどめます。</li>
+    </ul>
+      </div>
+    </details>
+  </section>
+
+  <section aria-labelledby="h-check">
+    <h2 id="h-check">報告の前に確かめること</h2>
+    <ul>
+      <li>タイトルだけを読んで、言いたいことが伝わるか</li>
+      <li>軸の名前と単位、対象の期間と件数、出典が書いてあるか</li>
+      <li>縦軸の始点で、差を大きく見せていないか(第 2 章)</li>
+      <li>平均だけでなく、散らばりや中央値も見たか(第 4 章)</li>
+      <li>割合には、元の件数を添えたか(第 5 章)</li>
+      <li>「関係がある」と「原因である」を書き分けたか(第 7 章)</li>
+      <li>データで分かったことと、自分の推測を分けて書いたか</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-quiz">
+    <h2 id="h-quiz">確認問題</h2>
+    <div class="learn-quiz">
+      <h3>問 1</h3>
+      <p>窓口に来た人の満足度を知るため、窓口に置いた用紙に自由に書いてもらいました。この結果を来庁者全体の満足度とみなしてよいですか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>みなせません</strong>。書きたい人だけが答えるので、偏りがあります。来庁者の中から無作為に選んでお願いする方が、全体の様子に近づきます。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 2</h3>
+      <p>回答が 100 件から 1,000 件に増えれば、上の問題は解決しますか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>解決しません</strong>。集め方の偏りは、件数を増やしても残ります。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 3</h3>
+      <p>新しい申請書の様式で記入の間違いが減るかを確かめたいとき、処理群と対照群をどう作りますか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p>来た人を<strong>くじなどで無作為に 2 つに分け</strong>、処理群には新しい様式を、対照群には今までの様式を使ってもらいます。希望者に新しい様式を渡すと、もともと書き慣れた人が集まるなど、比べる条件がそろいません。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 4</h3>
+      <p>国勢調査は、全数調査と標本調査のどちらですか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>全数調査</strong>です。日本に住むすべての人と世帯を対象にします。</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <nav class="learn-nav learn-nav--end" aria-label="章の移動"><a href="08-regression.html">前の章: 8. 回帰直線</a><a href="index.html">目次へ戻る</a></nav>
+</main>
+<footer class="app-footer"><div class="learn-container"><p>この教材のデータは架空のものです。</p></div></footer>
+</body>
+</html>

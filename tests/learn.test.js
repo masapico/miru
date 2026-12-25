@@ -7,6 +7,7 @@ globalThis.Papa = require("../vendor/papaparse/papaparse.min.js");
 const P = require("../js/parser.js");
 const S = require("../js/schema.js");
 const H = require("../js/histogram.js");
+const A = require("../js/analysis.js");
 const J = require("../js/project.js");
 const { DATA, SNAPSHOTS, DRAWINGS } = require("../tools/build-learn.js");
 const { FIGURES } = require("../tools/build-learn-images.js");
@@ -26,30 +27,54 @@ function loadTable(name) {
 /**
  * data-check の値を計算する。書き方は「データ 計算」
  *   データ: ファイル名/列名、ファイル名/列名?条件;条件(すべてに当てはまる行)、list:1,2,3
- *           条件は 列名=値・列名^=先頭の文字・列名<=数値
+ *           条件は 列名=値・列名^=先頭の文字・列名<=値・列名>=値(数値か、年月などの文字列)
+ *           ファイル名/列X,列Y と pairs:x:y,x:y は 2 つの量の組
  *   計算:   n・mean・median・sd など(VizHistogram.stats の項目)
  *           bin 幅 下限 count|pct|cum|cumpct(幅の倍数で区切った階級)
  *           range・cv(変動係数)・var(n−1 で割る分散)・sdn(n で割る標準偏差)・mode(最頻値)
  *           share 条件(条件に当てはまる行の割合 %)
+ *           sum(合計)
+ *           組では r・slope・intercept・r2・predict X・covn(n で割る共分散)・rmeans(X の値ごとに Y を平均した後の r)
  *           grouped 幅(度数分布表から求めた平均)
  */
 function evaluate(expr) {
   const [src, what, ...args] = expr.trim().split(/\s+/);
-  let values;
-  if (src.startsWith("list:")) values = src.slice(5).split(",").map(Number);
+  let values, pairs;
+  if (src.startsWith("pairs:")) pairs = src.slice(6).split(",").map((s) => s.split(":").map(Number));
+  else if (src.startsWith("list:")) values = src.slice(5).split(",").map(Number);
   else {
     const [, file, column, conds] = /^([^/]+)\/([^?]+)(?:\?(.+))?$/.exec(src);
     const t = loadTable(file);
     const col = (name) => { const i = t.columns.indexOf(name); assert.ok(i >= 0, "列がありません: " + name); return i; };
     const matcher = (cond) => {
-      const [, name, op, value] = /^(.+?)(\^=|<=|=)(.+)$/.exec(cond);
+      const [, name, op, value] = /^(.+?)(\^=|<=|>=|=)(.+)$/.exec(cond);
       const i = col(name);
-      return (r) => (op === "=" ? r[i] === value : op === "^=" ? r[i].startsWith(value) : Number(r[i]) <= Number(value));
+      const num = (v) => (/^-?[\d.]+$/.test(v) ? Number(v) : v);
+      return (r) => (op === "=" ? r[i] === value : op === "^=" ? r[i].startsWith(value)
+        : r[i] !== "" && (op === "<=" ? num(r[i]) <= num(value) : num(r[i]) >= num(value)));
     };
     const rows = (conds ? conds.split(";") : []).reduce((rs, cond) => rs.filter(matcher(cond)), t.rows);
     assert.ok(rows.length, "当てはまる行がありません: " + expr);
     if (what === "share") return (rows.filter(matcher(args[0])).length / rows.length) * 100;
-    values = rows.map((r) => S.toNumber(r[col(column)]));
+    const read = (name) => rows.map((r) => S.toNumber(r[col(name)]));
+    if (column.includes(",")) {
+      const [xs, ys] = column.split(",").map(read);
+      pairs = xs.map((x, i) => [x, ys[i]]).filter((p) => p[0] !== null && p[1] !== null);
+    } else values = read(column).filter((v) => v !== null);
+  }
+  if (pairs) {
+    const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+    let pts = pairs.map(([x, y]) => ({ x, y }));
+    if (what === "covn") {
+      const mx = mean(pts.map((p) => p.x)), my = mean(pts.map((p) => p.y));
+      return mean(pts.map((p) => (p.x - mx) * (p.y - my)));
+    }
+    if (what === "rmeans") pts = [...new Set(pts.map((p) => p.x))].map((x) => ({ x, y: mean(pts.filter((p) => p.x === x).map((p) => p.y)) }));
+    if (what === "r" || what === "rmeans") return A.pearson(pts);
+    const fit = A.linearFit(pts);
+    if (what === "predict") return fit.slope * Number(args[0]) + fit.intercept;
+    assert.ok(what in fit, "計算の名前が違います: " + expr);
+    return fit[what];
   }
   values.sort((a, b) => a - b);
   if (what === "bin" || what === "grouped") {
@@ -66,7 +91,7 @@ function evaluate(expr) {
   const st = H.stats(values);
   const count = (v) => values.filter((x) => x === v).length;
   Object.assign(st, {
-    range: st.max - st.min, cv: st.sd / st.mean, var: st.sd ** 2, sdn: st.sd * Math.sqrt((st.n - 1) / st.n),
+    sum: values.reduce((a, b) => a + b, 0), range: st.max - st.min, cv: st.sd / st.mean, var: st.sd ** 2, sdn: st.sd * Math.sqrt((st.n - 1) / st.n),
     mode: values.reduce((a, b) => (count(b) > count(a) ? b : a)),
   });
   assert.ok(what in st, "計算の名前が違います: " + expr);
@@ -145,7 +170,13 @@ test("スナップショットの保存リンクは learn/snapshots と同じ内
       assert.ok(text === fs.readFileSync(path.join(LEARN, "snapshots", file), "utf8"), name + ": " + file + " の内容が古い");
       (linked[file] = linked[file] || new Set()).add(name === "index.html" ? "index" : "chapter");
     }
-    assert.ok(!/href="snapshots\//.test(html), name + ": スナップショットへの直接のリンクは file:// で保存できません");
+    for (const [a] of html.matchAll(/<a data-csv=[^>]*>/g)) {
+      const file = /data-csv="([^"]+)"/.exec(a)[1];
+      assert.ok(a.includes('download="' + file + '"'), name + ": download のファイル名が違います");
+      const m = /href="data:text\/csv;base64,([^"]+)"/.exec(a);
+      assert.ok(m && Buffer.from(m[1], "base64").equals(fs.readFileSync(path.join(LEARN, "data", file))), name + ": " + file + " の内容が古い");
+    }
+    assert.ok(!/href="(?:snapshots|data)\//.test(html), name + ": スナップショットへの直接のリンクは file:// で保存できません");
   }
   for (const s of SNAPSHOTS) assert.deepStrictEqual([...(linked[s.file] || [])].sort(), ["chapter", "index"], s.file);
 });

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6. 時系列 | Miru で学ぶ統計の基礎</title>
+<link rel="stylesheet" href="../vendor/dads/global.css">
+<link rel="stylesheet" href="../vendor/dads/components/table/table.css">
+<link rel="stylesheet" href="../vendor/dads/components/accordion/accordion.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="learn.css">
+</head>
+<body>
+<a class="app-skip-link" href="#main">本文へ移動</a>
+<header class="app-header">
+  <div class="learn-container app-header__inner">
+    <div>
+      <p class="app-header__lead">Miru で学ぶ統計の基礎</p>
+      <h1 class="app-header__title">6. 時系列</h1>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="learn-container learn-main">
+  <nav class="learn-nav" aria-label="教材"><a href="index.html">目次へ戻る</a><a href="../index.html" target="_blank" rel="noopener">Miru を開く(別のタブ)</a></nav>
+
+  <p class="learn-question">申請は増えているのか。それとも、季節による上下なのか。</p>
+  <p>この章を終えると、次のことができるようになります。</p>
+  <ul>
+      <li>時系列を、長期の傾向・季節変動・一時的な変動に分けて読む</li>
+      <li>移動平均・指数・前年同月比の意味を説明する</li>
+      <li>前月比と前年同月比を使い分ける</li>
+    </ul>
+
+  <section aria-labelledby="h-try">
+    <h2 id="h-try">やってみる</h2>
+    <p>4 年度分(2022 年 4 月〜2026 年 3 月)の、月ごとの申請件数を使います。移動平均・指数・前年同月比は、計算した結果をデータの列に入れてあります。手順は上から順に続けて操作してください。</p>
+    <div class="learn-try">
+      <p><strong>準備</strong>: <a data-snapshot="06-time-series.miru.json" download="06-time-series.miru.json" href="data:application/json;base64,ewogImZvcm1hdCI6ICJtaXJ1LXByb2plY3QiLAogInZlcnNpb24iOiAxLAogInNhdmVkQXQiOiAiMjAyNi0wMS0wMVQwMDowMDowMC4wMDBaIiwKICJzb3VyY2UiOiB7CiAgIm5hbWUiOiAibW9udGhseS5jc3YiLAogICJzaXplIjogMTUzMiwKICAic2hhMjU2IjogIjk5YWQzYjY0YzJjYTRiNTBiZWQyMmY2NjNmY2VlMGVmZjE3ZDQwYjliYmRmZmI4ZGQ4ZDhhNmE5N2QxYTQ4MTYiLAogICJjb2x1bW5zIjogWwogICAi5bm05pyIIiwKICAgIueUs+iri+S7tuaVsCIsCiAgICLnp7vli5XlubPlnYciLAogICAi5oyH5pWwIiwKICAgIuWJjeW5tOWQjOaciOavlCIsCiAgICLkvZzmpa3mmYLplpMiCiAgXQogfSwKICJkYXRhIjogewogICJlbmNvZGluZyI6ICJnemlwK2Jhc2U2NCIsCiAgImJ5dGVzIjogIkg0c0lBQUFBQUFBQUNsVlVTNG9kUnhEY0MzU1RtS0x5VjFsMVBXOGtJUmtNbGd5RzhkSjRZWXdORW9KaEVMcU0zcE8wOGhWTVpMOXF4cHRlNURjaU1xci9mZng4ZWZod3ZYK0pyMi9mZi92ejlaZkhqOWQzLytEckg0K1gxKzh1RCs4dnY3M0E5YzBMeGk2dmZydzhmTGo4OU9aNi8vTDY5MXQ4K1hSLy9mMnY2NjgvZlAvbDUrZlB0S3ZlZFlmWkFLUjNRTlYzT0tEcHdKUVdnSXJ1K0lDcEFDc3FibWM4b1RPQkdjMVpuenMrb1VPQm5JekdqaTZZZEdCcHM2ZlRwY042QUtzMzF0dEdJd0pkQWN4cy81c2pDcDJ6dGliUkgxdnRyZ3RNcE9ZUHpqbmpDbk1oMllPVzJVNFliRGxCTllOSUZxeVVuWFhZSkdSdkV5TEJMejlQS2dJbUF5YXpHWll6YlZBZE8wM1ZacVVuVnJZQmJRcU52dk1KazZTeTFVNE12Y1ZKMUVyR0ZKaHFFOHplRXRZY0tuUG5GMHdEcHNZQm95VUlWWDMzVTFoVDFyU0JSUlN6TGFqdmZxRmc3Q2Z6WlcxaVZQOFdUdGhyTU90Tk9WOGd4ZUNtckpmaVJpc1I0RnJOa1FRWXN2TlUzaXBQY3F6cWxHR01YV0J3UzVpVnV0YTVvcmRGUCt3S2gxTklJMFpSV3NTNUk4OGRjWWhnODVCQVNTSG16ZzdZTUpoenF2VEo4UW1OdGZNSjgwV1ViVUM2VlZVVHFKMFY4eERCczYyYkNJc2krQ2tDMjUxaldoUkpSOWtrTmdYcDFCem0yZ0pKbWUrVVRwRzVPZkFRUWEyaVVCeUdLNXkyS3hRV0FmTlpTdEw1NjhrdG8wN2hVU2kwVU5Bc2Rwb2g2aFlac0pDYUxyUUVDN0x2QW9NVFptamRvcnBid0xydkFvZXJ3NktzcXFOcG5XTGZLdW9VWWJBWVJTUG9XcDQ3Y2hjTTJHTEJvb3lTSUJ0ZFp6cGhnd2ZycFNUTjZpUVpKOFJadnkwYlVnczYvR2x5TVZIbmxrNGZIcjBiSEI5RFVnT3J4MDRiUklmbVhpNUhxK1h4RUNlTU5qalZxUU93M1c4SHV1dDE1Q00vU3YvaGxMaWdrUmgvbHZ1Q28vUW45OHdiOTNxck55T09VajhuTEJmN25RK0diamJwejUvOUIwZXNvNWI4QlFBQSIKIH0sCiAibG9hZCI6IHsKICAiZm9ybWF0IjogImF1dG8iLAogICJlbmNvZGluZyI6ICJhdXRvIiwKICAic2hlZXROYW1lIjogbnVsbCwKICAic2hlZXQiOiBudWxsLAogICJoZWFkZXIiOiAieWVzIiwKICAiaGVhZGVyUm93IjogbnVsbCwKICAiZGF0YVJvdyI6IG51bGwsCiAgImNvbE5hbWVzIjogW10sCiAgInR6IjogIkpTVCIsCiAgImZ5U3RhcnQiOiA0CiB9LAogImNvbHVtbnMiOiBbCiAgewogICAiaW5kZXgiOiAwLAogICAic291cmNlIjogIuW5tOaciCIsCiAgICJuYW1lIjogIuW5tOaciCIsCiAgICJ0eXBlIjogImRhdGV0aW1lIiwKICAgImR0Rm9ybWF0IjogInltIgogIH0sCiAgewogICAiaW5kZXgiOiAxLAogICAic291cmNlIjogIueUs+iri+S7tuaVsCIsCiAgICJuYW1lIjogIueUs+iri+S7tuaVsCIsCiAgICJ0eXBlIjogIm51bWJlciIsCiAgICJkdEZvcm1hdCI6IG51bGwKICB9LAogIHsKICAgImluZGV4IjogMiwKICAgInNvdXJjZSI6ICLnp7vli5XlubPlnYciLAogICAibmFtZSI6ICLnp7vli5XlubPlnYciLAogICAidHlwZSI6ICJudW1iZXIiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDMsCiAgICJzb3VyY2UiOiAi5oyH5pWwIiwKICAgIm5hbWUiOiAi5oyH5pWwIiwKICAgInR5cGUiOiAibnVtYmVyIiwKICAgImR0Rm9ybWF0IjogbnVsbAogIH0sCiAgewogICAiaW5kZXgiOiA0LAogICAic291cmNlIjogIuWJjeW5tOWQjOaciOavlCIsCiAgICJuYW1lIjogIuWJjeW5tOWQjOaciOavlCIsCiAgICJ0eXBlIjogIm51bWJlciIsCiAgICJkdEZvcm1hdCI6IG51bGwKICB9LAogIHsKICAgImluZGV4IjogNSwKICAgInNvdXJjZSI6ICLkvZzmpa3mmYLplpMiLAogICAibmFtZSI6ICLkvZzmpa3mmYLplpMiLAogICAidHlwZSI6ICJudW1iZXIiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfQogXSwKICJjaGFydCI6IHsKICAiY2hhcnRUeXBlIjogImxpbmUiLAogICJjaGFydFR5cGVSaWdodCI6ICJsaW5lIiwKICAieCI6ICLlubTmnIgiLAogICJ5cyI6IFsKICAgewogICAgIm5hbWUiOiAi55Sz6KuL5Lu25pWwIiwKICAgICJyaWdodCI6IGZhbHNlCiAgIH0KICBdLAogICJhZ2ciOiAibm9uZSIsCiAgImFnZ1JpZ2h0IjogIm5vbmUiLAogICJidWNrZXQiOiAicmF3IiwKICAic3BsaXQiOiBudWxsLAogICJyYW5nZSI6IHsKICAgImZyb20iOiBudWxsLAogICAidG8iOiBudWxsCiAgfSwKICAiZmlsdGVycyI6IFtdLAogICJoaXN0b2dyYW0iOiB7CiAgICJydWxlIjogImF1dG8iLAogICAidmFsdWUiOiBudWxsLAogICAieU1vZGUiOiAiY291bnQiLAogICAic3RhcnQiOiBudWxsLAogICAiY3VtdWxhdGl2ZSI6IGZhbHNlLAogICAibWVhbiI6IGZhbHNlLAogICAibWVkaWFuIjogZmFsc2UKICB9LAogICJkaXNwbGF5IjogewogICAidHoiOiAiSlNUIiwKICAgImNhbGVuZGFyIjogImdyZWdvcmlhbiIKICB9LAogICJsYWJlbHMiOiB7CiAgICJ0aXRsZSI6ICIiLAogICAic3VidGl0bGUiOiAiIiwKICAgInhUaXRsZSI6ICIiLAogICAieVRpdGxlIjogIiIsCiAgICJ5MlRpdGxlIjogIiIsCiAgICJub3RlIjogIiIsCiAgICJzb3VyY2UiOiAi5p6256m644Gu44OH44O844K/IgogIH0sCiAgImxlZ2VuZCI6ICJ0b3AiLAogICJiZWdpbkF0WmVybyI6IGZhbHNlLAogICJzaG93UG9pbnRzIjogdHJ1ZSwKICAiZ2FwRmFjdG9yIjogMywKICAiYW5hbHlzaXMiOiB7CiAgICJxdWFkcmFudCI6IGZhbHNlLAogICAiY29ycmVsYXRpb24iOiBmYWxzZSwKICAgInJlZ3Jlc3Npb24iOiBmYWxzZQogIH0sCiAgImNvbG9ycyI6IHt9LAogICJhbm5vdGF0aW9ucyI6IFtdLAogICJiZWZvcmVIaXN0IjogbnVsbAogfQp9Cg==">この章のスナップショットを保存する</a> を押し、保存した <code>06-time-series.miru.json</code> を Miru の「スナップショットを開く」で開きます。(<a href="index.html#h-how">詳しい進め方</a>)</p>
+    </div>
+    <h3>1. 折れ線グラフを眺める</h3>
+    <figure class="learn-figure">
+      <img src="images/06-line.svg" width="749" height="544" alt="月ごとの申請件数の折れ線グラフ。毎年3月と4月に高く、8月に低い。2024年10月に大きく落ち込んでいる">
+      <figcaption>月ごとの申請件数。縦軸は 200 件から始まっている</figcaption>
+    </figure>
+    <p>上下を繰り返しながら、少しずつ増えているように見えます。毎年 3 月と 4 月に多く、8 月に少ないことも読み取れます。2024 年 10 月の <span data-check="monthly.csv/申請件数?年月=2024-10 mean">248</span> 件は、いつもの上下とは違う落ち込みです。</p>
+    <h3>2. 上下をならす</h3>
+    <div class="learn-try">
+      <ol>
+        <li>「Y 軸(縦軸)に表示する数値」で <strong>移動平均</strong> にもチェックを入れます。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/06-moving-average.svg" width="749" height="544" alt="申請件数の折れ線に、ゆるやかに右上がりの移動平均の線を重ねたもの">
+      <figcaption>直近 12 か月の移動平均を重ねる</figcaption>
+    </figure>
+    <p>移動平均は、その月までの 12 か月の平均です。季節の上下が消えて、<span data-check="monthly.csv/移動平均?年月=2023-03 mean">310.3</span> 件から <span data-check="monthly.csv/移動平均?年月=2026-03 mean">379.6</span> 件へ増えていることが見えます。最初の 11 か月は、12 か月分のデータがそろわないので値がありません。</p>
+    <h3>3. 年度でまとめる</h3>
+    <div class="learn-try">
+      <ol>
+        <li><strong>移動平均</strong> のチェックを外し、「グラフの種類」で <strong>棒</strong> を選びます。</li>
+        <li>「時間の単位」で <strong>年度ごと</strong> を、「集計」で <strong>合計</strong> を選びます。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/06-fiscal.svg" width="749" height="544" alt="年度ごとの申請件数の棒グラフ。2022年度3724件から2025年度4555件まで毎年増えている">
+      <figcaption>年度ごとの合計</figcaption>
+    </figure>
+    <div class="dads-table learn-table learn-table--num" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">年度</th><th class="dads-table__col-header" scope="col">申請件数(件)</th><th class="dads-table__col-header" scope="col">前の年度からの増減率</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">2022 年度</th><td data-check="monthly.csv/申請件数?年月>=2022-04;年月<=2023-03 sum">3724</td><td>—</td></tr>
+          <tr><th scope="row">2023 年度</th><td data-check="monthly.csv/申請件数?年月>=2023-04;年月<=2024-03 sum">4030</td><td>8.2%</td></tr>
+          <tr><th scope="row">2024 年度</th><td data-check="monthly.csv/申請件数?年月>=2024-04;年月<=2025-03 sum">4233</td><td>5.0%</td></tr>
+          <tr><th scope="row">2025 年度</th><td data-check="monthly.csv/申請件数?年月>=2025-04;年月<=2026-03 sum">4555</td><td>7.6%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>年度の合計には、どの年度にも同じ季節が 1 回ずつ入ります。だから、季節の影響を受けずに比べられます。申請は毎年度増えています。</p>
+    <h3>4. 前の年の同じ月と比べる</h3>
+    <div class="learn-try">
+      <ol>
+        <li>「グラフの種類」で <strong>折れ線</strong> を、「時間の単位」で <strong>元データのまま(月)</strong> を、「集計」で <strong>なし</strong> を選びます。</li>
+        <li><strong>申請件数</strong> のチェックを外し、<strong>前年同月比</strong> にチェックを入れます。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/06-yoy.svg" width="749" height="544" alt="前年同月比の折れ線グラフ。ほとんどの月は0から20%の間で、2024年10月に-25.3%、2025年10月に50%となっている">
+      <figcaption>前年同月比(%)。0 より上なら、前の年の同じ月より多い</figcaption>
+    </figure>
+    <p>ほとんどの月で 0 を上回っています。目を引くのは、2024 年 10 月の <span data-check="monthly.csv/前年同月比?年月=2024-10 mean">-25.3</span>% と、2025 年 10 月の <span data-check="monthly.csv/前年同月比?年月=2025-10 mean">50</span>% です。2025 年 10 月に申請が急に増えたわけではありません。<strong>比べる相手の 2024 年 10 月が、とても少なかった</strong>のです。</p>
+    <h3>5. 落ち込みの理由を書き残す</h3>
+    <p>調べたところ、2024 年 10 月はシステムの停止で受付を止めた期間がありました。グラフに書いておくと、後から見た人が迷いません。</p>
+    <div class="learn-try">
+      <ol>
+        <li><strong>前年同月比</strong> のチェックを外し、<strong>申請件数</strong> にチェックを入れます。</li>
+        <li>グラフの上の「コメントを追加」を押し、2024 年 10 月の点をクリックします。</li>
+        <li>グラフの下に出る入力欄に「システム停止」と書き、「コメントの追加を終える」を押します。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/06-note.svg" width="749" height="544" alt="2024年10月の落ち込みに「システム停止」の吹き出しを付けた折れ線グラフ">
+      <figcaption>一時的な変動の理由を、グラフの上に書く</figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="h-idea">
+    <h2 id="h-idea">考え方</h2>
+    <h3>時系列の 3 つの動き</h3>
+    <dl>
+      <dt>長期の傾向</dt><dd>何年もかけて増えたり減ったりする動き。移動平均や年度の合計で見ます。</dd>
+      <dt>季節変動</dt><dd>1 年の周期で繰り返す動き。3 月・4 月の増加や、8 月の減少がこれにあたります。</dd>
+      <dt>一時的な変動</dt><dd>災害、制度の変更、システム停止など、そのときだけの動き。理由を調べて記録します。</dd>
+    </dl>
+    <h3>移動平均</h3>
+    <p>前後の期間と平均して、細かな上下をならす方法です。平均する期間は、消したい周期に合わせます。季節変動を消したいなら 12 か月、曜日の影響を消したいなら 7 日です。</p>
+    <div class="learn-note">
+      <p><strong>移動平均には置き方が 2 つあります</strong></p>
+      <p>この教材のデータは、その月までの 12 か月の平均を、最後の月に置いています。平均した期間の真ん中の月に置く方法もあります。最後の月に置くと、増減の変わり目が実際より遅れて現れます。</p>
+    </div>
+    <h3>指数</h3>
+    <p>基準の時点を 100 として、ほかの時点の大きさを表した値です。</p>
+    <math display="block"><mtext>指数</mtext><mo>=</mo><mfrac><mrow><mtext>その時点の値</mtext></mrow><mrow><mtext>基準の時点の値</mtext></mrow></mfrac><mo>×</mo><mn>100</mn></math>
+    <p>データの「指数」の列は、2022 年 4 月を 100 としています。2026 年 3 月は <span data-check="monthly.csv/申請件数?年月=2026-03 mean">478</span> ÷ <span data-check="monthly.csv/申請件数?年月=2022-04 mean">336</span> × 100 = <span data-check="monthly.csv/指数?年月=2026-03 mean">142.3</span> で、基準の約 1.4 倍です。指数は、件数と金額のように、単位や大きさの違うものの変化を並べて比べるときに役立ちます。</p>
+    <h3>増減率と、比べる相手</h3>
+    <math display="block"><mtext>増減率(%)</mtext><mo>=</mo><mfrac><mrow><mtext>今の値 − 比べる時点の値</mtext></mrow><mrow><mtext>比べる時点の値</mtext></mrow></mfrac><mo>×</mo><mn>100</mn></math>
+    <p>前の月と比べると<strong>前月比</strong>、前の年の同じ月と比べると<strong>前年同月比</strong>です。季節変動のあるデータでは、前年同月比を使います。</p>
+    <div class="dads-table learn-table learn-table--num" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">比べ方</th><th class="dads-table__col-header" scope="col">計算</th><th class="dads-table__col-header" scope="col">結果</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">2025 年 5 月の前月比(4 月と比べる)</th><td>(353 − 424) ÷ 424 × 100</td><td>−16.7%</td></tr>
+          <tr><th scope="row">2025 年 5 月の前年同月比</th><td>(353 − 325) ÷ 325 × 100</td><td><span data-check="monthly.csv/前年同月比?年月=2025-05 mean">8.6</span>%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>同じ 5 月でも、前月比では減少、前年同月比では増加です。4 月から 5 月に減るのは毎年のことなので、前月比だけを見て「申請が減り始めた」と言うのは誤りです。</p>
+  </section>
+
+  <section aria-labelledby="h-calc">
+    <h2 id="h-calc">電卓で確かめる</h2>
+    <p>6 か月の件数が <strong>10, 13, 16, 13, 19, 22</strong> のとき、3 か月の移動平均と、1 月を 100 とする指数を求めます。移動平均は、その月までの 3 か月の平均です。</p>
+    <div class="dads-table learn-table learn-table--num" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">月</th><th class="dads-table__col-header" scope="col">件数</th><th class="dads-table__col-header" scope="col">3 か月の移動平均</th><th class="dads-table__col-header" scope="col">指数</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1 月</th><td>10</td><td>—</td><td>100</td></tr>
+          <tr><th scope="row">2 月</th><td>13</td><td>—</td><td>130</td></tr>
+          <tr><th scope="row">3 月</th><td>16</td><td data-check="list:10,13,16 mean">13</td><td>160</td></tr>
+          <tr><th scope="row">4 月</th><td>13</td><td data-check="list:13,16,13 mean">14</td><td>130</td></tr>
+          <tr><th scope="row">5 月</th><td>19</td><td data-check="list:16,13,19 mean">16</td><td>190</td></tr>
+          <tr><th scope="row">6 月</th><td>22</td><td data-check="list:13,19,22 mean">18</td><td>220</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>3 月の移動平均は (10 + 13 + 16) ÷ 3 = 13 です。4 月に件数はいったん減りましたが、移動平均は増え続けています。6 月の前月比は (22 − 19) ÷ 19 × 100 ≒ 15.8% です。</p>
+  </section>
+
+  <section aria-labelledby="h-pitfall">
+    <h2 id="h-pitfall">仕事での落とし穴</h2>
+    <ul>
+      <li><strong>前月比だけで一喜一憂する</strong>: 季節変動のあるデータでは、前年同月比や移動平均も見ます。</li>
+      <li><strong>前の年の特別な事情を忘れる</strong>: 前年同月比は、前の年の落ち込みの反動でも大きくなります。比べる相手の値も確かめます。</li>
+      <li><strong>途中の年度を合計で比べる</strong>: 今年度がまだ 9 か月分なら、去年度の合計とは比べられません。同じ月までの累計どうしで比べます。</li>
+      <li><strong>指数の大小を量の大小と読む</strong>: A 窓口の指数が 150、B 窓口が 110 でも、件数は B の方が多いかもしれません。指数が表すのは、基準の時点からの変化だけです。</li>
+      <li><strong>「%」と「ポイント」を混同する</strong>: 割合が 40% から 50% に上がったときは「10 ポイント増」です。「10% 増」とは言いません。</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-quiz">
+    <h2 id="h-quiz">確認問題</h2>
+    <div class="learn-quiz">
+      <h3>問 1</h3>
+      <p>データでは、2024 年 3 月が 437 件、4 月が 406 件です。4 月の前月比を求めてください。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p>(406 − 437) ÷ 437 × 100 ≒ <strong>−7.1%</strong> です。前年同月比は 4.4% なので、去年の 4 月よりは増えています。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 2</h3>
+      <p>来庁者数の曜日による上下をならして傾向を見たいとき、何日の移動平均にしますか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>7 日</strong>です。どの 7 日間にも、各曜日が 1 回ずつ入ります。土日が休みで平日だけのデータなら、5 日にします。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 3</h3>
+      <p>2022 年度の件数を 100 とすると、2025 年度の指数はいくつですか。4,555 件と 3,724 件から計算してください。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p>4555 ÷ 3724 × 100 ≒ <strong>122.3</strong> です。3 年間で約 22% 増えたことを表します。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 4</h3>
+      <p>「2025 年 10 月の申請は前年同月比 50% 増。申請が急増している」という報告に、何と助言しますか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>2024 年 10 月の値を確かめるように</strong>伝えます。システム停止で少なかった月と比べているので、増加が大きく出ています。前後の月の前年同月比は 3〜5% ほどです。2 年前の同じ月と比べる、移動平均で見る、などの方法も使えます。</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <nav class="learn-nav learn-nav--end" aria-label="章の移動"><a href="05-comparing-groups.html">前の章: 5. グループの比較</a><a href="index.html">目次へ戻る</a><a href="07-correlation.html">次の章: 7. 相関</a></nav>
+</main>
+<footer class="app-footer"><div class="learn-container"><p>この教材のデータは架空のものです。</p></div></footer>
+</body>
+</html>

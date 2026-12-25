@@ -1,0 +1,148 @@
+{
+ "format": "miru-project",
+ "version": 1,
+ "savedAt": "2026-01-01T00:00:00.000Z",
+ "source": {
+  "name": "offices.csv",
+  "size": 1681,
+  "sha256": "74acee29cf31296a46860e45b175effaa97bc134e777a88a226705952b757821",
+  "columns": [
+   "拠点",
+   "人口(万人)",
+   "椅子の数",
+   "苦情の件数",
+   "1万人あたりの椅子",
+   "1万人あたりの苦情",
+   "室温",
+   "満足度"
+  ]
+ },
+ "data": {
+  "encoding": "gzip+base64",
+  "bytes": "H4sIAAAAAAAACm1UzWqUQRC8B/IeCkUz/TN/b2ciQTAHvXhWMAQ8GAQhxM3Bh9lkzc1XkJpZ5wvi8Utqq6urquf3/c/D5adf5z/wsNs9vvv84uHuzcNu9xKHq4vHr+/3ZzeHD9/wdHl9eH2xP7t5uL/lt07U/ux8f/Zxf/6WsIH/33/mj/F4c3W4+4LD7tXT7ffH3fXpyRycFObSUBWRYdIbVFqHNnF+1gU0WJJAaXCDiztUciWwwMV0AR0hHepQhUkhqwW0E9UWKuDoyCBNGTSV8/ICZHTJ8IBxXG4wcSOuwxeooEqDZagNEdTEWRJwKQtWUURhCVqHCpjUzm+XGgvVkKUs4RwmvZCM0sumrMPRULhcxbBF4RJLlSaEZM5S5wSOaxw3iPqSpQot0pEznECuIT0T2BCSljI1ZIpSo5cwCZiKEbMNdSiDJNOQ34nNMBNFiG1kASuUlxLq0Efj60CS0jbKPA3JIFdhM4ouwoUqyMy7TtvaKFAhLBASyzatsCwVrcGZQtDfCNaPYzdXGoIz2apKRzIhLFVsMzuUJYtjGY2m6ABSm6+hjLwhlzlyCEyFsEq+hdK56AjfhnrGbzHHLkPM6LHBadbs9iivjU3XqZhDkzi8wNgMXkAK0hUWYxsb81IKlE20esTlucS6KMuojN1mfdOQV4gjn/aFK1Nycyp85nAe627HZxVq/LHC+iye8dz/oWuzKDUhRgGCyWb+cVRv09dhjW9IRY55FcoeWBkC00rDExrdqNzZRdsRVyfhqoBz/8YSNMKOT4TxVkLSEujj9irnBltQmUly8rHXa113+tJRDHRDokNH68meV2weyBL0mJ7o32wJKqsCjB4VMWPl3oxky5S5SKBiPKZDUJvu0OaFqvNYs893sdFaH0B+btF7Q+XLxZeChOV41ONplLRp71yxomWG6kxdpRQ43yZ79ngF3ybWeFrLB4dsbag9PfkDOoYB4JEGAAA="
+ },
+ "load": {
+  "format": "auto",
+  "encoding": "auto",
+  "sheetName": null,
+  "sheet": null,
+  "header": "yes",
+  "headerRow": null,
+  "dataRow": null,
+  "colNames": [],
+  "tz": "JST",
+  "fyStart": 4
+ },
+ "columns": [
+  {
+   "index": 0,
+   "source": "拠点",
+   "name": "拠点",
+   "type": "category",
+   "dtFormat": null
+  },
+  {
+   "index": 1,
+   "source": "人口(万人)",
+   "name": "人口(万人)",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 2,
+   "source": "椅子の数",
+   "name": "椅子の数",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 3,
+   "source": "苦情の件数",
+   "name": "苦情の件数",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 4,
+   "source": "1万人あたりの椅子",
+   "name": "1万人あたりの椅子",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 5,
+   "source": "1万人あたりの苦情",
+   "name": "1万人あたりの苦情",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 6,
+   "source": "室温",
+   "name": "室温",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 7,
+   "source": "満足度",
+   "name": "満足度",
+   "type": "number",
+   "dtFormat": null
+  }
+ ],
+ "chart": {
+  "chartType": "scatter",
+  "chartTypeRight": "line",
+  "x": "椅子の数",
+  "ys": [
+   {
+    "name": "苦情の件数",
+    "right": false
+   }
+  ],
+  "agg": "none",
+  "aggRight": "none",
+  "bucket": "raw",
+  "split": null,
+  "range": {
+   "from": null,
+   "to": null
+  },
+  "filters": [],
+  "histogram": {
+   "rule": "auto",
+   "value": null,
+   "yMode": "count",
+   "start": null,
+   "cumulative": false,
+   "mean": false,
+   "median": false
+  },
+  "display": {
+   "tz": "JST",
+   "calendar": "gregorian"
+  },
+  "labels": {
+   "title": "",
+   "subtitle": "",
+   "xTitle": "",
+   "yTitle": "",
+   "y2Title": "",
+   "note": "",
+   "source": "架空のデータ"
+  },
+  "legend": "top",
+  "beginAtZero": false,
+  "showPoints": false,
+  "gapFactor": 3,
+  "analysis": {
+   "quadrant": false,
+   "correlation": true,
+   "regression": false
+  },
+  "colors": {},
+  "annotations": [],
+  "beforeHist": null
+ }
+}

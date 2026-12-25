@@ -20,9 +20,11 @@ const LEARN = path.join(ROOT, "learn");
 const PARALLEL = Math.max(1, Math.min(4, os.cpus().length >> 1)); // 同時に動かす Edge の数(1 つで複数の図を順に作る)
 const EDGE = process.env.MSEDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 
-/* 操作は [CSS セレクター, 値]。値が true / false ならチェックの状態、文字列なら入力・選択する値、CLICK なら押す */
+/* 操作は [CSS セレクター, 値]。値が true / false ならチェックの状態、文字列なら入力・選択する値、CLICK なら押す、
+   note(番号, 文字) なら折れ線のその番号の点にコメントを付ける */
 const width = (w) => ["#hist-value", String(w)];
 const CLICK = { click: true };
+const note = (index, text) => ["#chart", { note: index, text }];
 const type = (t) => ['input[name="chartType"][value="' + t + '"]', true];
 const PERCENT = ['input[name="histY"][value="percent"]', true];
 const S1 = "01-data-types.miru.json", S2 = "02-choosing-charts.miru.json", S4 = "04-center-and-spread.miru.json", S5 = "05-comparing-groups.miru.json";
@@ -32,6 +34,18 @@ const toDays = [["#col-type-2", "category"], ['[data-y="処理日数"]', true]];
 const toOffice = [["#begin-zero", true], ["#x-col", "窓口"]];
 const toStack = toOffice.concat([byMethod, type("stacked")]);
 const toPie = toStack.concat([["#split-col", ""], ["#x-col", "申請方法"], type("pie")]);
+const S6 = "06-time-series.miru.json", S7 = "07-correlation.miru.json", S7B = "07-spurious.miru.json", S8 = "08-regression.miru.json", S8B = "08-extrapolation.miru.json";
+const y = (name, on) => ['[data-y="' + name + '"]', on];
+// X 軸を変えると種類が折れ線になるので、散布図を選び直す(散布図は集計を使わない)
+const scatterX = (x) => [["#x-col", x], type("scatter")];
+const toAverage = [y("移動平均", true)];
+const toFiscal = toAverage.concat([y("移動平均", false), type("bar"), ["#bucket", "fiscal"], ["#agg", "sum"]]);
+const toYoy = toFiscal.concat([type("line"), ["#bucket", "raw"], ["#agg", "none"], y("申請件数", false), y("前年同月比", true)]);
+const toPerCapita = scatterX("1万人あたりの椅子").concat([y("苦情の件数", false), y("1万人あたりの苦情", true)]);
+const exWait = [type("histogram"), ["#x-col", "待ち時間"]];
+const exReport = [["#x-col", "時間帯"], y("対応時間", false), y("満足度", false), y("待ち時間", true), ['[data-y-right="待ち時間"]', true], ["#agg", "count"], ["#agg-right", "avg"],
+  ["#begin-zero", true], ["#chart-title", "待ち時間は 12・13 時台に長い"], ["#y2-title", "待ち時間の平均(分)"], ["#chart-note", "2026 年 1〜3 月の 320 件"], ["#chart-source", "電話対応の記録(架空のデータ)"]];
+const exSatisfaction = scatterX("待ち時間").concat([y("対応時間", false), y("満足度", true), ["#show-corr", true]]);
 const FIGURES = [
   { file: "01-code-mean.svg", snapshot: S1, steps: [] },
   { file: "01-days-mean.svg", snapshot: S1, steps: toDays },
@@ -51,6 +65,23 @@ const FIGURES = [
   { file: "05-mean-split.svg", snapshot: S5, steps: [["#agg", "count"], byMethod, ["#agg", "avg"]] },
   { file: "05-histogram.svg", snapshot: S5, steps: [["#agg", "count"], byMethod, ["#agg", "avg"], type("histogram"), ["#hist-rule", "width"], width(5), PERCENT,
     ["#split-col", "窓口"], ["#filter-add-col", "窓口"], ["#filter-add", CLICK], ['[data-fv="北"]', false], ['[data-fv="南"]', false]] },
+  { file: "06-line.svg", snapshot: S6, steps: [] },
+  { file: "06-moving-average.svg", snapshot: S6, steps: toAverage },
+  { file: "06-fiscal.svg", snapshot: S6, steps: toFiscal },
+  { file: "06-yoy.svg", snapshot: S6, steps: toYoy },
+  { file: "06-note.svg", snapshot: S6, steps: toYoy.concat([y("申請件数", true), y("前年同月比", false), ["#btn-note-mode", CLICK], note(30, "システム停止")]) },
+  { file: "07-scatter.svg", snapshot: S7, steps: [] },
+  { file: "07-split.svg", snapshot: S7, steps: [["#show-quadrant", false], byMethod] },
+  { file: "07-chairs.svg", snapshot: S7B, steps: [] },
+  { file: "07-per-capita.svg", snapshot: S7B, steps: toPerCapita },
+  { file: "07-curve.svg", snapshot: S7B, steps: toPerCapita.concat(scatterX("室温"), [y("1万人あたりの苦情", false), y("満足度", true)]) },
+  { file: "08-scatter.svg", snapshot: S8, steps: [] },
+  { file: "08-fit.svg", snapshot: S8, steps: [["#show-trend", true], ["#show-corr", true]] },
+  { file: "08-partial.svg", snapshot: S8B, steps: [] },
+  { file: "08-all.svg", snapshot: S8B, steps: [['[data-filter-id] button[aria-label$="条件を削除"]', CLICK]] },
+  { file: "exercise-wait.svg", csv: "calls.csv", steps: exWait },
+  { file: "exercise-report.svg", csv: "calls.csv", steps: exReport },
+  { file: "exercise-satisfaction.svg", csv: "calls.csv", steps: exSatisfaction },
   { file: "03-width10.svg", snapshot: "03-distribution.miru.json", steps: [] },
   { file: "03-width1.svg", snapshot: "03-distribution.miru.json", steps: [width(1)] },
   { file: "03-split.svg", snapshot: "03-distribution.miru.json", steps: [width(1), ["#split-col", "申請方法"]] },
@@ -74,7 +105,7 @@ function inPage(jobs) {
   async function run({ spec, text }) {
     blob = null;
     document.getElementById("chart-meta").textContent = ""; // 前の図の表示と見分ける
-    document.getElementById("file-upload").addFiles([new File([text], spec.snapshot)]);
+    document.getElementById("file-upload").addFiles([new File([text], spec.snapshot || spec.csv)]);
     const meta = () => document.getElementById("chart-meta").textContent;
     await until(() => meta().startsWith("対象"), "グラフの表示"); // 読み込み中は別の文字が入る
     await wait(300);
@@ -83,6 +114,18 @@ function inPage(jobs) {
       const e = document.querySelector(sel);
       if (!e) throw new Error("要素がありません: " + sel);
       if (e.disabled || !e.getClientRects().length && e.type !== "radio" && e.type !== "checkbox") throw new Error("操作できません: " + sel);
+      if (value.text) {
+        const pt = Chart.getChart(e).getDatasetMeta(0).data[value.note];
+        const box = e.getBoundingClientRect();
+        const at = { bubbles: true, button: 0, pointerId: 1, clientX: box.left + pt.x, clientY: box.top + pt.y };
+        e.dispatchEvent(new PointerEvent("pointerdown", at));
+        e.dispatchEvent(new PointerEvent("pointerup", at));
+        const input = document.querySelector("#note-list textarea");
+        input.value = value.text;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        await wait(300);
+        continue;
+      }
       if (value.click) { e.click(); await wait(300); continue; }
       if (typeof value === "boolean") e.checked = value;
       else {
@@ -96,6 +139,9 @@ function inPage(jobs) {
     out.banners = document.getElementById("banners").textContent.trim();
     out.meta = meta();
     out.summary = [...document.querySelectorAll("#summary-rows tr")].map((r) => [...r.children].map((c) => c.textContent.trim()).join(" | "));
+    if (!document.getElementById("analysis-section").hidden) {
+      out.summary.push("分析: " + [...document.querySelectorAll("#analysis-rows tr, #quadrant-rows tr")].map((r) => [...r.children].filter((c) => !c.hidden).map((c) => c.textContent.trim()).join(" | ")).join(" / "));
+    }
     document.getElementById("btn-svg").click();
     await until(() => blob, "SVG の保存");
     out.svg = await blob.text();
@@ -116,7 +162,7 @@ function inPage(jobs) {
 
 async function build(specs, dir) {
   const arg = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
-  const jobs = specs.map((spec) => ({ spec, text: fs.readFileSync(path.join(LEARN, "snapshots", spec.snapshot), "utf8") }));
+  const jobs = specs.map((spec) => ({ spec, text: fs.readFileSync(spec.csv ? path.join(LEARN, "data", spec.csv) : path.join(LEARN, "snapshots", spec.snapshot), "utf8") }));
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8")
     .replace("<head>", () => '<head><base href="' + pathToFileURL(ROOT + path.sep).href + '">')
     .replace("</body>", () => "<script>window.addEventListener('load', function () { (" + inPage + ")(" + arg(jobs) + "); });</script></body>");
