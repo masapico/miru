@@ -17,13 +17,40 @@ const { pathToFileURL } = require("node:url");
 
 const ROOT = path.join(__dirname, "..");
 const LEARN = path.join(ROOT, "learn");
-const PARALLEL = 3; // 同時に動かす Edge の数
+const PARALLEL = Math.max(1, Math.min(4, os.cpus().length >> 1)); // 同時に動かす Edge の数(1 つで複数の図を順に作る)
 const EDGE = process.env.MSEDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 
-/* 操作は [CSS セレクター, 値]。値が true / false ならチェックの状態、文字列なら入力・選択する値 */
+/* 操作は [CSS セレクター, 値]。値が true / false ならチェックの状態、文字列なら入力・選択する値、CLICK なら押す */
 const width = (w) => ["#hist-value", String(w)];
+const CLICK = { click: true };
+const type = (t) => ['input[name="chartType"][value="' + t + '"]', true];
 const PERCENT = ['input[name="histY"][value="percent"]', true];
+const S1 = "01-data-types.miru.json", S2 = "02-choosing-charts.miru.json", S4 = "04-center-and-spread.miru.json", S5 = "05-comparing-groups.miru.json";
+const byMethod = ["#split-col", "申請方法"];
+// 教材の手順は続けて操作するので、前の図までの手順に足していく
+const toDays = [["#col-type-2", "category"], ['[data-y="処理日数"]', true]];
+const toOffice = [["#begin-zero", true], ["#x-col", "窓口"]];
+const toStack = toOffice.concat([byMethod, type("stacked")]);
+const toPie = toStack.concat([["#split-col", ""], ["#x-col", "申請方法"], type("pie")]);
 const FIGURES = [
+  { file: "01-code-mean.svg", snapshot: S1, steps: [] },
+  { file: "01-days-mean.svg", snapshot: S1, steps: toDays },
+  { file: "01-satisfaction.svg", snapshot: S1, steps: toDays.concat([type("histogram"), ["#x-col", "満足度"]]) },
+  { file: "02-line.svg", snapshot: S2, steps: [] },
+  { file: "02-line-zero.svg", snapshot: S2, steps: [["#begin-zero", true]] },
+  { file: "02-bar.svg", snapshot: S2, steps: toOffice },
+  { file: "02-stacked.svg", snapshot: S2, steps: toStack },
+  { file: "02-pie.svg", snapshot: S2, steps: toPie },
+  { file: "02-combo.svg", snapshot: S2, steps: toPie.concat([["#x-col", "受付日"], type("bar"), ["#bucket", "month"], ["#agg", "count"],
+    ['[data-y="処理日数"]', true], ['[data-y-right="処理日数"]', true], ["#agg-right", "avg"]]) },
+  { file: "04-mean-median.svg", snapshot: S4, steps: [] },
+  { file: "04-filtered.svg", snapshot: S4, steps: [["#filter-add-col", "処理日数"], ["#filter-add", CLICK], ['[data-filter-id] input[id$="-max"]', "17"]] },
+  { file: "04-split.svg", snapshot: S4, steps: [byMethod] },
+  { file: "05-mean.svg", snapshot: S5, steps: [] },
+  { file: "05-count.svg", snapshot: S5, steps: [["#agg", "count"], byMethod] },
+  { file: "05-mean-split.svg", snapshot: S5, steps: [["#agg", "count"], byMethod, ["#agg", "avg"]] },
+  { file: "05-histogram.svg", snapshot: S5, steps: [["#agg", "count"], byMethod, ["#agg", "avg"], type("histogram"), ["#hist-rule", "width"], width(5), PERCENT,
+    ["#split-col", "窓口"], ["#filter-add-col", "窓口"], ["#filter-add", CLICK], ['[data-fv="北"]', false], ['[data-fv="南"]', false]] },
   { file: "03-width10.svg", snapshot: "03-distribution.miru.json", steps: [] },
   { file: "03-width1.svg", snapshot: "03-distribution.miru.json", steps: [width(1)] },
   { file: "03-split.svg", snapshot: "03-distribution.miru.json", steps: [width(1), ["#split-col", "申請方法"]] },
@@ -31,27 +58,32 @@ const FIGURES = [
 ];
 
 /** 検証用ページの中で動く処理(文字列にして埋め込む) */
-function inPage(spec, snapshotText) {
+function inPage(jobs) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const out = { errors: [] };
+  const results = [];
+  let out = null;
+  let blob = null;
   window.addEventListener("error", (e) => out.errors.push(String(e.message)));
+  const create = URL.createObjectURL;
+  URL.createObjectURL = (b) => { blob = b; return create.call(URL, b); };
+  HTMLAnchorElement.prototype.click = function () {};
   async function until(fn, label) {
     for (let i = 0; i < 100; i++) { if (fn()) return; await wait(50); }
     throw new Error("待ち時間を超えました: " + label);
   }
-  async function run() {
-    let blob = null;
-    const create = URL.createObjectURL;
-    URL.createObjectURL = (b) => { blob = b; return create.call(URL, b); };
-    HTMLAnchorElement.prototype.click = function () {};
-    document.getElementById("file-upload").addFiles([new File([snapshotText], spec.snapshot)]);
+  async function run({ spec, text }) {
+    blob = null;
+    document.getElementById("chart-meta").textContent = ""; // 前の図の表示と見分ける
+    document.getElementById("file-upload").addFiles([new File([text], spec.snapshot)]);
     const meta = () => document.getElementById("chart-meta").textContent;
-    await until(meta, "グラフの表示");
+    await until(() => meta().startsWith("対象"), "グラフの表示"); // 読み込み中は別の文字が入る
     await wait(300);
+    document.querySelectorAll("details").forEach((d) => { d.open = true; });
     for (const [sel, value] of spec.steps) {
       const e = document.querySelector(sel);
       if (!e) throw new Error("要素がありません: " + sel);
       if (e.disabled || !e.getClientRects().length && e.type !== "radio" && e.type !== "checkbox") throw new Error("操作できません: " + sel);
+      if (value.click) { e.click(); await wait(300); continue; }
       if (typeof value === "boolean") e.checked = value;
       else {
         e.value = value;
@@ -59,7 +91,7 @@ function inPage(spec, snapshotText) {
       }
       e.dispatchEvent(new Event("input", { bubbles: true }));
       e.dispatchEvent(new Event("change", { bubbles: true }));
-      await wait(500);
+      await wait(600);
     }
     out.banners = document.getElementById("banners").textContent.trim();
     out.meta = meta();
@@ -68,49 +100,56 @@ function inPage(spec, snapshotText) {
     await until(() => blob, "SVG の保存");
     out.svg = await blob.text();
   }
-  run().catch((e) => out.errors.push(String(e && e.message || e))).then(() => {
+  (async () => {
+    for (const job of jobs) {
+      out = { errors: [] };
+      results.push(out);
+      await run(job).catch((e) => out.errors.push(String(e && e.message || e)));
+    }
+  })().then(() => {
     const pre = document.createElement("pre");
     pre.id = "learn-result";
-    pre.textContent = btoa(unescape(encodeURIComponent(JSON.stringify(out))));
+    pre.textContent = btoa(unescape(encodeURIComponent(JSON.stringify(results))));
     document.body.appendChild(pre);
   });
 }
 
-async function build(spec, dir) {
-  const text = fs.readFileSync(path.join(LEARN, "snapshots", spec.snapshot), "utf8");
+async function build(specs, dir) {
   const arg = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
+  const jobs = specs.map((spec) => ({ spec, text: fs.readFileSync(path.join(LEARN, "snapshots", spec.snapshot), "utf8") }));
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8")
     .replace("<head>", () => '<head><base href="' + pathToFileURL(ROOT + path.sep).href + '">')
-    .replace("</body>", () => "<script>window.addEventListener('load', function () { (" + inPage + ")(" + arg(spec) + ", " + arg(text) + "); });</script></body>");
+    .replace("</body>", () => "<script>window.addEventListener('load', function () { (" + inPage + ")(" + arg(jobs) + "); });</script></body>");
   const page = path.join(dir, "page.html");
   fs.writeFileSync(page, html);
+  const budget = specs.reduce((ms, s) => ms + 1500 + s.steps.length * 700, 3000);
   const { stdout: dom } = await execFile(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", "--allow-file-access-from-files",
-    "--user-data-dir=" + path.join(dir, "profile"), "--window-size=1280,1000", "--virtual-time-budget=15000", "--dump-dom", pathToFileURL(page).href],
+    "--user-data-dir=" + path.join(dir, "profile"), "--window-size=1280,1000", "--virtual-time-budget=" + budget, "--dump-dom", pathToFileURL(page).href],
   { encoding: "utf8", maxBuffer: 1 << 28, timeout: 60000 });
   const m = /<pre id="learn-result">([^<]*)<\/pre>/.exec(dom);
-  if (!m) throw new Error(spec.file + ": 結果を取り出せませんでした");
-  const r = JSON.parse(Buffer.from(m[1], "base64").toString("utf8"));
-  if (r.errors.length || r.banners || !r.svg) throw new Error(spec.file + ": " + JSON.stringify({ errors: r.errors, banners: r.banners }));
-  // canvas2svg が付ける乱数の id を通し番号にして、作り直しても差分が出ないようにする
-  let svg = r.svg;
-  [...svg.matchAll(/ id="([A-Za-z]{12})"/g)].forEach((x, i) => { svg = svg.split(x[1]).join("c" + (i + 1)); });
-  fs.writeFileSync(path.join(LEARN, "images", spec.file), svg.replace(/\r\n/g, "\n").trimEnd() + "\n");
-  console.log(spec.file + "  " + r.meta + "\n  " + r.summary.join("\n  "));
+  if (!m) throw new Error(specs.map((s) => s.file).join("、") + ": 結果を取り出せませんでした");
+  JSON.parse(Buffer.from(m[1], "base64").toString("utf8")).forEach((r, k) => {
+    const spec = specs[k];
+    if (r.errors.length || r.banners || !r.svg) throw new Error(spec.file + ": " + JSON.stringify({ errors: r.errors, banners: r.banners }));
+    // canvas2svg が付ける乱数の id を通し番号にして、作り直しても差分が出ないようにする
+    let svg = r.svg;
+    [...svg.matchAll(/ id="([A-Za-z]{12})"/g)].forEach((x, i) => { svg = svg.split(x[1]).join("c" + (i + 1)); });
+    fs.writeFileSync(path.join(LEARN, "images", spec.file), svg.replace(/\r\n/g, "\n").trimEnd() + "\n");
+    console.log(spec.file + "  " + r.meta + "\n  " + r.summary.join("\n  "));
+  });
 }
 
 async function main(only) {
-  const queue = FIGURES.filter((f) => f.file.includes(only));
-  async function worker() {
-    for (let spec = queue.shift(); spec; spec = queue.shift()) {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "miru-learn-"));
-      try {
-        await build(spec, dir);
-      } finally {
-        try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Edge が掴んでいる間は消せない */ }
-      }
+  const groups = Array.from({ length: PARALLEL }, () => []);
+  FIGURES.filter((f) => f.file.includes(only)).forEach((f, i) => groups[i % PARALLEL].push(f));
+  await Promise.all(groups.filter((g) => g.length).map(async (g) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "miru-learn-"));
+    try {
+      await build(g, dir);
+    } finally {
+      try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Edge が掴んでいる間は消せない */ }
     }
-  }
-  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  }));
 }
 
 if (require.main === module) {

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1. データの種類 | Miru で学ぶ統計の基礎</title>
+<link rel="stylesheet" href="../vendor/dads/global.css">
+<link rel="stylesheet" href="../vendor/dads/components/table/table.css">
+<link rel="stylesheet" href="../vendor/dads/components/accordion/accordion.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="learn.css">
+</head>
+<body>
+<a class="app-skip-link" href="#main">本文へ移動</a>
+<header class="app-header">
+  <div class="learn-container app-header__inner">
+    <div>
+      <p class="app-header__lead">Miru で学ぶ統計の基礎</p>
+      <h1 class="app-header__title">1. データの種類</h1>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="learn-container learn-main">
+  <nav class="learn-nav" aria-label="教材"><a href="index.html">目次へ戻る</a><a href="../index.html" target="_blank" rel="noopener">Miru を開く(別のタブ)</a></nav>
+
+  <p class="learn-question">この列は平均してよいか。</p>
+  <p>この章を終えると、次のことができるようになります。</p>
+  <ul>
+      <li>列に入っている値が、量なのか、分類なのかを見分ける</li>
+      <li>4 つの尺度に合った集計を選ぶ</li>
+      <li>Miru で列の型を正しく直す</li>
+    </ul>
+
+  <section aria-labelledby="h-try">
+    <h2 id="h-try">やってみる</h2>
+    <p>使うのは、1 年間の申請 <span data-check="requests.csv/処理日数 n">400</span> 件の明細です。1 行が 1 件の申請を表します。</p>
+    <div class="learn-try">
+      <p><strong>準備</strong>: <a data-snapshot="01-data-types.miru.json" download="01-data-types.miru.json" href="data:application/json;base64,ewogImZvcm1hdCI6ICJtaXJ1LXByb2plY3QiLAogInZlcnNpb24iOiAxLAogInNhdmVkQXQiOiAiMjAyNi0wMS0wMVQwMDowMDowMC4wMDBaIiwKICJzb3VyY2UiOiB7CiAgIm5hbWUiOiAicmVxdWVzdHMuY3N2IiwKICAic2l6ZSI6IDE4NTY3LAogICJzaGEyNTYiOiAiNWM3OWFjZTc4ZWFlNWEwMzFkNzk4ZTJhMzQ1MzNlYzk0MTllMTU5YTQzNjY0ZGEyMWIwZWU2OWIzODIxYTBmNSIsCiAgImNvbHVtbnMiOiBbCiAgICLlj5fku5jnlarlj7ciLAogICAi5Y+X5LuY5pelIiwKICAgIueqk+WPo+OCs+ODvOODiSIsCiAgICLnqpPlj6MiLAogICAi55Sz6KuL5Yy65YiGIiwKICAgIueUs+iri+aWueazlSIsCiAgICLmm7jpoZ7mlbAiLAogICAi5Yem55CG5pel5pWwIiwKICAgIua6gOi2s+W6piIKICBdCiB9LAogImRhdGEiOiB7CiAgImVuY29kaW5nIjogImd6aXArYmFzZTY0IiwKICAiYnl0ZXMiOiAiSDRzSUFBQUFBQUFBQ3BWYzNhcG10dzI5TC9STjlvQWwrVysvUnArb05KQTJOR1VDN1dSYUJncWx5VnlrcEFSbWFOTkpJUStUbkRPVHE3eEMyZCsyTEd0YjhuZDYrY0dTait3bFMvS3k5L241dSs4Zm5yLzg4YnMvdjMveDFjUHpmMi9uajhlWFgyN3Z2L3Jqdy9PLy8vQ2JOejk4OU44ZlB2cWsvZDdlLytuTmgzLzgvdUhUZHcrLys3ajllUHo4UDQ5dlhteVByNzc5Nlc5L2ZYenh6ZmJ3MjlmdlAvdjQ4ZVdYeDQvSGQ3Lys4SzgzRCs5ZS8vSVh2d29od0lZQjA3TVFud1hZSU9EMjhPbkw3Zkh6Yno2OGZyNjlmL3VYcld3UU56cXh1TUQrOU9xN2g2OC8yOUpHV3pyUkpHamNJTUQyNDdkZlAzenh6KzN4MWR2SHo3OWhnN2dSRHgrMUFXMFBmN2dPWDdmSzZDVG9YZEJxN0xTbExaN28zTkVReFBVVGZVd3pib0E4Y3RGWWNWeTVrbVdtMVROUTNzQkc3TTB1QnVETUZQdndFRXkwR2h2N1RFRUloWFJGSHpPbHZvUWdmRUsydUk4YkFHT0ZUU2g5MkljdlBubDg5ZmFHaFEzU2hpZFdpSVI2bmQ0bHBrQm9SRERXN3ZRWU9FWWdhL2cwdXpnTUxUd2kranltTGZKQzF5Y1p4Q091VGdQaEVja25QbmR5VUtqRTZGQkpuWGdVS2pFWi92UzRiWVBqR3Q2MzBNNEd3aWtlUE1YdHc1ZmZUNVBON0kyd2lydkRWRHlDb0EyZU5OeE9Gb1hSd2l0TiszUGFQMWdXNk1NUGxEa3lwK25NV2QzcklYU2p4QmZ1QWsvWEpUbXdXZGFiZ21DenY5NWx5MndBMnNEYWI1eUVDQVc3T3lsQ0lwZElvNit6N0dSMjMyTTNBSFRXbXdTZE5OcVpLWFdDS0hzR3doRkljcUh5cFBGeGl6eStzQXJSeWpEcFNBTU51MnZzdE9xcEIwc1VSdTNjaVJJcEVUUjJpcFRZdlkzQ0pTNEtpdVNWU05wQUpkdWhicmJoaGN0YlRwdzhJZG1WVVpqRVJWR0dvNkNjQnRreDBON0kzb3pDSmVaMTJXOEc5VWtHZzB0Q0tCYmZnSTRLZlROSVF1c3R6MWs1NEpoYkd6K0JobHU5UXVDaEIycjliZG9kSVkxdVRJM3hWZHVxSkNZMVB3dmtEQ3gxSlNVTGZaMWVjeUpyck1Nb2RvSlNFWU5vZVUyU3RsTFZXRHR5ZVdPay9mN0l2Q2R5RUd6eVdaZTJLWU1ZTEFPUkMxeEdNZkE2eXRoVGJpYU5WcjczRU96ZUM1MnJGcEY2cmNqSk03Z1VGNjZnV1doOVdvN09SUnVjRXhoaVptaTdjbjNTNEZLUXNqQUxVMEIyVjdoVEswR2pyYXJic2FDeFZsTlVOaWdNRjFMQkt0SnRvbHlKQ21tNFhSYzV4TXJBYW5HV2tMZGRHUWl0Vm0wQjJVVWxMN0JUb0plQnlOM0tWOGQyYWExNXFScnJMQWZ6WG9UR1d5R2FKb2pIMHAzeFZJVkVYT1FWMktENVhZWEpXelBzR0VqRVZ0UUdWa3VaKzVhclFpVk94WHdJd1lZV0t0SHN6YW9FU1JVcXpRSjBzc2xwcGVZMWVxZ1NiWnJDSnkxeWhiUUx0WG9HVGlOYW1kWnlhWXF2QnJ6eWV4QURiNE9tdGpvN2FLeHphdUdhdUtQQWhkUzVGcDFUM1VuUVpaV0l1amZ4U1FhNTA3VW56OENKbkQyTGdiV2xCbUdrTFdaeERJWjlWV1FQN3JYRFhiRWd5Z0x0OTlHWkd4SUl3aXRFNXdUWTB4MEVZZmFXSE8wZDFZSU1naEFMeTVWUGJFRGF3TTU2eUdnaEZxeW03cG85SUtTMVFlOWs4SVFMclFoT0YxZ1lLNHlpMTZ6MXJnZEMxZWdwMWVTZVZDSHNHanNsNENSWUVESnhJck5ySTZmSEFCcnI5V2tuOFNCVTNsS3BWUlZUbngrUVJrOWRYWlJWQm1FUko2bG9TSFJ0NUtUUmEwRUVRQ2lrc0ZCYnpyMEFRaUtCMDlCRlFWZU5kdFFRWURqeldFZnBWTWxueU54MGthaU9QZlJWRHp1bjJDVWlqWjIyZTBPalJqdGlHeFBaOWFFNnBtWWRxTHdlWFIycVozcytiUmNTWHJvMDFMRFRhZVYyd0dyWUxOaUZ5TkxQbjlDMW9XYXc3RHloeTBOVlNUTGlkdTVkR2VEQTRhSXk5SU1xVUhpU0FZbUJzT25LSnRKeEFhRUQ5MlpMUWlpUU5kdTkxMldncUxHMkw3WEZMQW1sRUoyZG1ZL0I0WVJuRFovMG01c2sxNFlXUW1FaGEzYXRIMGc0QlN0TFhBOHJRRUlzZU1vbVNrakdvT0dUODdVZlB5QUtvMXI2VVQwMDh4T0YwRm5kSHM2VURVMGE3Y1pqNnhNaENxV0l6cjdycmlTTmRWSXQ3N29vaE00VlFpdG5FSXZHM211WUlBcWhwa0owcHBlZGh4YzJzVGc5VGQ1S1c1TWtaTnBpRHdqeGFTQnpHU2VuSTEwYjJzK2NiNG1VZldnUzdIVDNwVFVuNk5KUXcxb1Q3T29OZEdsb2R6UVc2TW9YZEdsb3Yyb3NsOVhqQ3RHbG9mMStKdS9TMFA0c2VQMFhTSkhvMmxDRFc1SVdCM2JYaGhyV09oaEtOOU9Gb2QyWDFnc0xjWkJSbysxQzM5SENJeXhPVnYzc0JsbklYR1czd1NCcEE0dFBybGhaK0FSLzQvUW1KWmMxZktnbmJiWkM2ZGl4VytjOHlMdkdHbDBoY2o5ZGhFK296cGxRdkNpZzBZc0NjUzVoRVVxSEJLNURxdzh1aEs3dUJQdHhFRXBjRy9TK3FZMmZQTGlaZ29vd3VoSlp1cWdKcFdnRFQ2QnV3d3VoYUNZTEhEd1hRaGY2Q3A4ZGE5RG9hZVF1M0VBVlBuRjVyOGFGc0tJMldJcndVQWRHVGJtTXBBcldxTEhXSE9HSThUTnVXUmlDY0gzeU1IS1BYS2xZR1RyZ25sSnlYRTYxWlNrYWJXa3dYR0paRVRxd3BwcEZHKzgxMW9JWTZxUmxhSEJXZ2c2NHVZMUY4Z1JXZ2k1WTYzMEJzQXpFV0h1bHVWRm1HZWhBTDg3eTNDaXpDRFRCdlJaeUg0aDBMbXBrbHNMaTBGVHIvZGoxS05pTGhkWk5RZUsxRmhiSDYwanJNaHAyb2RIVXVZZlNmWE1FUTlBRzNnVlRPdEdnMFF0dEFZTlFxWVVmODI0QmczQzV2bUZFTm9qYXdINzVFOWx6b1JLOWs4bk96U09Hck5IV2ttZkdGbS9rU2FkdEJ2WE80QU5VNkVSckRZZkR3STEvaEtBTnJLdHJZS3lRdVJLWWdTc3NBbW9EZy8zTVVOTFE1Yk1zQktHU3pOZG5vdVlnSkkxMXJpNDRTbGo4QVZDQ2hOcG9IVnNFNndtYnZhTkdsbjRPdEs5VHRzS0hyUHd3Mm4zYndPeXcvQU53M3Z4TjNZblVKMlQ1aDdFTGpiVVpvQmdzejR6OUw1QTJXT1psWkJYb3p2QmR4VVdXZ2c2RFpYdkZpUWlGVnBnRTBhc2FqbGdzdEhtc1FoUmE3V1kyOVdjVWlMdUZ2ZWI4MW9NaERZeE83V3h2azgrUmFXRFVPMjdjeW5FYld2akV4VmJ1aWorUzhJbW1FSW15NHloYVdLOUVrRkM1bEpTYkg4TGovZHM1Sk9GeDlVYWtQeEJDcXRwZ1NvZEpDaEFKbVdnK2JaVDNNeGlEaFozdjVFKzNvNUNKSnZISTEvY1lVVVB0SHBiWG1xVWZ3Rk5hTUs0RmRoNDRhcWh6SHVGVXlMcVBIdmw2WG14RFo4R2Fva1dTWXNtaXo0R2R1aVMrTUczRFZnMWQ2Q2JJWXMrQk5iVnlFSGRaNmptd3llOUxlR2hXZXhodTNRZElVV0N4NTBDYjEvdWlxMk1palhXek5uSnVTbEZiV0RKMTl5U1pucWdUQ1BDNEE0UGUrYWJMazVpS2lUWmUwbUVTRG1GNmt6YUZjeElXWVJJbXA2WE93aU40bFoxSnpLQ3gzaUcxb1ZHalhXSjQxMll5aDdkV0pBdUY4OHNTTGNSZ1RoYldYUThoY1gzUnl2R1hpMmR3YVZ3NWorWHFHT2lMeUw0cSs1TWNramF3REl3dU5rUlhFN0RBRXcyNDd5a0RzN3NUanhENk1hQUlyK2g5aXRDZlUyQVJhdEU2eDErZlBHSkoyc0NxT0Z5ZGlyQ0xWdGE2UHRiRkl1emFwVzg0Q1JRaDFsUzBwNGFxQ0xWdWV5K1JXWU5HVzgrSGVKNVZLQ1hyb2ZaVnE4S0tqb0Z6ZTR5VnRJRzFNRndHVCtFblB3dWd0UHVMeW5xZWQwL1Y1eDYyK1pBMWRxRnROWU1pQm1qVjQ4VGFNNTZpendsZHZwRGtidjJVZms2RGhXYlFQK25CVS93NURieVRqelJ0cC93amFLdnpxRWRWaEJPTzkrSEQ2ZnVVZ0NaZkxrL0FHM1pnMHl6T1ViYkVuaXpzTE9lME9RNThUZ1gwakNrK0JlekM1UERrZm41RzNWeXVHbTFmMjV3QnVBdVA3bFd0U0cwVXdocCszY1lVaEVpMzRBSmpoY1ZCS0xxMHZPbUVrb1phaC84MlJRckM0SkMvVGJXUFF0SllRMllwREJYNjBFOW55R2hoY0tWVWtTeWNrSWpUdlpTT093cENvaXMxOTFhTUlHaTAxVTBRWTBGamJabVpWVWNDMUhEN3E2RHVpSkJvUzBPNWE4Y0UwY1JlMWZRV0hwQTAybkc3ZFhvRVRLVStqTmpYRVFSRm94ZWZOVFNEYWc1L3VlcHE4OXdGUzY0ckxRc1RCbzIrOTA2T0VMU0JKU2R3eUNJSzl1NDdMMEs2ais2dlNRaWpSdHMzQjVVOVNRNTZmZ2Jibk1uYXdINmIyQmVsZU1QYjk3cUVBNkVMU1dId1oxOGI2T1JHUWFPTnVzM1g3a1FEb2NzWHBNd1RDYXVtN0tmZld4R1Joazk3dEhUOWlTaHFyUFc0cFRYVlJNbkNPbjBwa2ZDNXZocm5CYWZpR0RnWHdVUlZHeXl2TklpRXovbjdoeUhobnVnWUxMUmVRMDc3RVRUV2FEZmFKN2dVY1FIdFRyRExjU0RTSy9RRDd6RnF1UGRCZFVNUGJIb2llTmY1S1E1c2VrSllsdFVyR3UxeTN3MnFaMkFMZmhSM2JiQVFCU2lGQlhZUThSb2FOTnBTeERqenA0SE8zVkZYdWI0bDBsanJhUytuMmlSTTRyUXJwOFZMeVVSUEh6SzErUW1UNWtmTTdXMEd0d2RKcUp3L3d1ZzllaHU2YXV6eWdwdVNVRGk4SVZOMWpUbkpRVVBkNU0wN0o0TTJXTjdaVUdZYXlmN1hCV2RsWTc4ei9WL29xTkdMcndzcEp4TnJxMmlVczZDOTE3MXlrMCs1Q056N3VyeHNNWnpITThyVmdUdWZhbERleFdBU3NmUTlGcFdnc1pZdjJHK1lxWURBRngwdE1odzFmTnBwY2ZCRXlEUS8xT3RualhPU0pXcTQvUnlpWVlYTnVUenhHOFlHelF2b1ZZV2tJa3l1M2dIM3grdFVxamFZQ2xRZVpyaHJySzFGY2h0V3czMjBiT01xUEk3WGM1WW1TbFZJWEw1WGFDTVBOSHJYNFZ5dTY4QmhYUWo5NTNyVXBOSFd6UklIVTgwYWE3Mks1ZWlvUldOZC9hdTdQWkRvYllJNHpGSjRORzhLTDh1OUJ3MjN2NGJnR3JLRE4vam9DMGYzam12MFZYV2tYZGgwUC95VFJuMlBHbTA5M3VtT0M1dXpXRG9jU1JzNm0yZ25CbmRoZEg2UzBlT0thK1V1ZEpvZmxGeEZjOXAzeitEU2xONlNZQXhoRGRjOTIvOEE4RmpjMW9kSUFBQT0iCiB9LAogImxvYWQiOiB7CiAgImZvcm1hdCI6ICJhdXRvIiwKICAiZW5jb2RpbmciOiAiYXV0byIsCiAgInNoZWV0TmFtZSI6IG51bGwsCiAgInNoZWV0IjogbnVsbCwKICAiaGVhZGVyIjogInllcyIsCiAgImhlYWRlclJvdyI6IG51bGwsCiAgImRhdGFSb3ciOiBudWxsLAogICJjb2xOYW1lcyI6IFtdLAogICJ0eiI6ICJKU1QiLAogICJmeVN0YXJ0IjogNAogfSwKICJjb2x1bW5zIjogWwogIHsKICAgImluZGV4IjogMCwKICAgInNvdXJjZSI6ICLlj5fku5jnlarlj7ciLAogICAibmFtZSI6ICLlj5fku5jnlarlj7ciLAogICAidHlwZSI6ICJ0ZXh0IiwKICAgImR0Rm9ybWF0IjogbnVsbAogIH0sCiAgewogICAiaW5kZXgiOiAxLAogICAic291cmNlIjogIuWPl+S7mOaXpSIsCiAgICJuYW1lIjogIuWPl+S7mOaXpSIsCiAgICJ0eXBlIjogImRhdGV0aW1lIiwKICAgImR0Rm9ybWF0IjogInltZCIKICB9LAogIHsKICAgImluZGV4IjogMiwKICAgInNvdXJjZSI6ICLnqpPlj6PjgrPjg7zjg4kiLAogICAibmFtZSI6ICLnqpPlj6PjgrPjg7zjg4kiLAogICAidHlwZSI6ICJudW1iZXIiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDMsCiAgICJzb3VyY2UiOiAi56qT5Y+jIiwKICAgIm5hbWUiOiAi56qT5Y+jIiwKICAgInR5cGUiOiAiY2F0ZWdvcnkiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDQsCiAgICJzb3VyY2UiOiAi55Sz6KuL5Yy65YiGIiwKICAgIm5hbWUiOiAi55Sz6KuL5Yy65YiGIiwKICAgInR5cGUiOiAiY2F0ZWdvcnkiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDUsCiAgICJzb3VyY2UiOiAi55Sz6KuL5pa55rOVIiwKICAgIm5hbWUiOiAi55Sz6KuL5pa55rOVIiwKICAgInR5cGUiOiAiY2F0ZWdvcnkiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfSwKICB7CiAgICJpbmRleCI6IDYsCiAgICJzb3VyY2UiOiAi5pu46aGe5pWwIiwKICAgIm5hbWUiOiAi5pu46aGe5pWwIiwKICAgInR5cGUiOiAibnVtYmVyIiwKICAgImR0Rm9ybWF0IjogbnVsbAogIH0sCiAgewogICAiaW5kZXgiOiA3LAogICAic291cmNlIjogIuWHpueQhuaXpeaVsCIsCiAgICJuYW1lIjogIuWHpueQhuaXpeaVsCIsCiAgICJ0eXBlIjogIm51bWJlciIsCiAgICJkdEZvcm1hdCI6IG51bGwKICB9LAogIHsKICAgImluZGV4IjogOCwKICAgInNvdXJjZSI6ICLmuoDotrPluqYiLAogICAibmFtZSI6ICLmuoDotrPluqYiLAogICAidHlwZSI6ICJudW1iZXIiLAogICAiZHRGb3JtYXQiOiBudWxsCiAgfQogXSwKICJjaGFydCI6IHsKICAiY2hhcnRUeXBlIjogImJhciIsCiAgImNoYXJ0VHlwZVJpZ2h0IjogImxpbmUiLAogICJ4IjogIueUs+iri+WMuuWIhiIsCiAgInlzIjogWwogICB7CiAgICAibmFtZSI6ICLnqpPlj6PjgrPjg7zjg4kiLAogICAgInJpZ2h0IjogZmFsc2UKICAgfQogIF0sCiAgImFnZyI6ICJhdmciLAogICJhZ2dSaWdodCI6ICJub25lIiwKICAiYnVja2V0IjogInJhdyIsCiAgInNwbGl0IjogbnVsbCwKICAicmFuZ2UiOiB7CiAgICJmcm9tIjogbnVsbCwKICAgInRvIjogbnVsbAogIH0sCiAgImZpbHRlcnMiOiBbXSwKICAiaGlzdG9ncmFtIjogewogICAicnVsZSI6ICJhdXRvIiwKICAgInZhbHVlIjogbnVsbCwKICAgInlNb2RlIjogImNvdW50IiwKICAgInN0YXJ0IjogbnVsbCwKICAgImN1bXVsYXRpdmUiOiBmYWxzZSwKICAgIm1lYW4iOiBmYWxzZSwKICAgIm1lZGlhbiI6IGZhbHNlCiAgfSwKICAiZGlzcGxheSI6IHsKICAgInR6IjogIkpTVCIsCiAgICJjYWxlbmRhciI6ICJncmVnb3JpYW4iCiAgfSwKICAibGFiZWxzIjogewogICAidGl0bGUiOiAiIiwKICAgInN1YnRpdGxlIjogIiIsCiAgICJ4VGl0bGUiOiAiIiwKICAgInlUaXRsZSI6ICIiLAogICAieTJUaXRsZSI6ICIiLAogICAibm90ZSI6ICIiLAogICAic291cmNlIjogIuaetuepuuOBruODh+ODvOOCvyIKICB9LAogICJsZWdlbmQiOiAidG9wIiwKICAiYmVnaW5BdFplcm8iOiBmYWxzZSwKICAic2hvd1BvaW50cyI6IGZhbHNlLAogICJnYXBGYWN0b3IiOiAzLAogICJhbmFseXNpcyI6IHsKICAgInF1YWRyYW50IjogZmFsc2UsCiAgICJjb3JyZWxhdGlvbiI6IGZhbHNlLAogICAicmVncmVzc2lvbiI6IGZhbHNlCiAgfSwKICAiY29sb3JzIjoge30sCiAgImFubm90YXRpb25zIjogW10sCiAgImJlZm9yZUhpc3QiOiBudWxsCiB9Cn0K">この章のスナップショットを保存する</a> を押し、保存した <code>01-data-types.miru.json</code> を Miru の「スナップショットを開く」で開きます。(<a href="index.html#h-how">詳しい進め方</a>)</p>
+    </div>
+    <h3>1. おかしな平均を見つける</h3>
+    <p>申請区分ごとに、窓口コードの平均を棒グラフにしたものが出ます。</p>
+    <figure class="learn-figure">
+      <img src="images/01-code-mean.svg" width="749" height="544" alt="申請区分ごとの窓口コードの平均の棒グラフ。3本とも約102でほぼ同じ高さ">
+      <figcaption>窓口コードの平均。グラフにはなるが、意味はない</figcaption>
+    </figure>
+    <p>窓口コードは、101 が中央、102 が北、というように窓口につけた番号です。全体の平均は <span data-check="requests.csv/窓口コード mean">102.19</span> ですが、「平均の窓口」というものはありません。<strong>数字で書いてあっても、量とは限らない</strong>のです。</p>
+    <h3>2. 列の型を直す</h3>
+    <p>Miru は、数字が並ぶ列を「数値」と判定します。番号として使う列は、人が「カテゴリ」に直します。</p>
+    <div class="learn-try">
+      <ol>
+        <li>「列名・型・書式(自動判定結果)」の表で、<strong>窓口コード</strong>の型を「数値」から <strong>カテゴリ</strong> に変えます。</li>
+        <li>「Y 軸(縦軸)に表示する数値」の一覧から、窓口コードが消えたことを確かめます。</li>
+        <li>同じ一覧で <strong>処理日数</strong> にチェックを入れます。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/01-days-mean.svg" width="749" height="544" alt="申請区分ごとの処理日数の平均の棒グラフ。新規が8.7日、更新が7.8日、変更が7.9日">
+      <figcaption>処理日数の平均。こちらは意味のある比較になる</figcaption>
+    </figure>
+    <p>処理日数の平均は、新規が <span data-check="requests.csv/処理日数?申請区分=新規 mean">8.7</span> 日、更新が <span data-check="requests.csv/処理日数?申請区分=更新 mean">7.8</span> 日、変更が <span data-check="requests.csv/処理日数?申請区分=変更 mean">7.9</span> 日です。日数は量なので、平均して比べられます。</p>
+    <h3>3. 満足度はどちらか</h3>
+    <p>満足度は、1(不満)から 5(満足)までの 5 段階の回答です。平均の前に、どの答えが何件あるかを見ます。</p>
+    <div class="learn-try">
+      <ol>
+        <li>「グラフの種類」で <strong>ヒストグラム</strong> を選びます。</li>
+        <li>「分布を見る列(横軸)」で <strong>満足度</strong> を選びます。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/01-satisfaction.svg" width="749" height="544" alt="満足度ごとの件数のグラフ。4が160件で最も多く、3と5が105件、2が27件、1が3件">
+      <figcaption>満足度ごとの件数。4 が最も多い</figcaption>
+    </figure>
+    <p>4 と答えた申請が <span data-check="requests.csv/満足度?満足度=4 n">160</span> 件で最も多く、1 と 2 は合わせて <span data-check="requests.csv/満足度?満足度<=2 n">30</span> 件です。満足度の数字には順番がありますが、「1 と 2 の差」と「4 と 5 の差」が同じ大きさとは限りません。処理日数とも窓口コードとも違う、中間の性質を持っています。</p>
+  </section>
+
+  <section aria-labelledby="h-idea">
+    <h2 id="h-idea">考え方</h2>
+    <h3>量的変数と質的変数</h3>
+    <dl>
+      <dt>量的変数</dt><dd>量を表す値。足したり平均したりする意味があります。例: 処理日数、書類数</dd>
+      <dt>質的変数</dt><dd>分類を表す値。件数や割合で集計します。例: 窓口、申請区分</dd>
+    </dl>
+    <h3>4 つの尺度</h3>
+    <p>質的変数と量的変数は、それぞれさらに 2 つに分けられます。この分け方を<strong>尺度</strong>といいます。</p>
+    <div class="dads-table learn-table" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">尺度</th><th class="dads-table__col-header" scope="col">種類</th><th class="dads-table__col-header" scope="col">意味があること</th><th class="dads-table__col-header" scope="col">例</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">名義尺度</th><td>質的</td><td>同じか違うか</td><td>窓口コード、窓口、申請区分</td></tr>
+          <tr><th scope="row">順序尺度</th><td>質的</td><td>大小の順番</td><td>満足度、等級</td></tr>
+          <tr><th scope="row">間隔尺度</th><td>量的</td><td>差</td><td>気温(℃)、日付、西暦</td></tr>
+          <tr><th scope="row">比例尺度</th><td>量的</td><td>差と比(何倍か)</td><td>処理日数、書類数、金額</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>間隔尺度と比例尺度は、<strong>0 が「何もない」を表すか</strong>で見分けます。書類が 0 件なら、書類はありません。だから「6 件は 3 件の 2 倍」と言えます。一方、0 ℃ は「温度がない」という意味ではないので、「20 ℃ は 10 ℃ の 2 倍暑い」とは言えません。</p>
+    <h3>尺度と集計の対応</h3>
+    <div class="dads-table learn-table" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">尺度</th><th class="dads-table__col-header" scope="col">件数・割合</th><th class="dads-table__col-header" scope="col">中央値</th><th class="dads-table__col-header" scope="col">平均</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">名義尺度</th><td>○</td><td>×</td><td>×</td></tr>
+          <tr><th scope="row">順序尺度</th><td>○</td><td>○</td><td>注意が要る</td></tr>
+          <tr><th scope="row">間隔尺度</th><td>○</td><td>○</td><td>○</td></tr>
+          <tr><th scope="row">比例尺度</th><td>○</td><td>○</td><td>○</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>満足度のような順序尺度でも、実務では平均を使うことがよくあります。使うときは、段階の間隔が等しいとみなしていることを承知したうえで、件数や割合の内訳も一緒に示します。</p>
+    <div class="learn-note">
+      <p><strong>Miru の「型」との関係</strong></p>
+      <p>Miru の型は、日時・数値・カテゴリ・文字列の 4 つです。名義尺度の列は「カテゴリ」、比例尺度の列は「数値」にします。順序尺度は、件数を値の順に見たいときは「数値」のままヒストグラムにし、グループ分けに使いたいときは「カテゴリ」にします。</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-calc">
+    <h2 id="h-calc">電卓で確かめる</h2>
+    <p>A 窓口と B 窓口で、8 人ずつに満足度を聞きました。それぞれの平均を求めてください。</p>
+    <div class="dads-table learn-table learn-table--num" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">窓口</th><th class="dads-table__col-header" scope="col">回答</th><th class="dads-table__col-header" scope="col">合計</th><th class="dads-table__col-header" scope="col">平均</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">A</th><td>3, 3, 4, 4, 4, 4, 4, 4</td><td>30</td><td data-check="list:3,3,4,4,4,4,4,4 mean">3.75</td></tr>
+          <tr><th scope="row">B</th><td>1, 1, 4, 4, 5, 5, 5, 5</td><td>30</td><td data-check="list:1,1,4,4,5,5,5,5 mean">3.75</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>どちらも 30 ÷ 8 = 3.75 で、平均は同じです。けれども、A には不満の人がおらず、B には 1 をつけた人が 2 人います。割合では 2 ÷ 8 × 100 = 25% です。平均だけを報告すると、この違いが消えてしまいます。</p>
+  </section>
+
+  <section aria-labelledby="h-pitfall">
+    <h2 id="h-pitfall">仕事での落とし穴</h2>
+    <ul>
+      <li><strong>コードや番号を合計・平均する</strong>: 郵便番号、社員番号、部署コードなどは名義尺度です。読み込んだら、まず型を確かめます。</li>
+      <li><strong>数字でない値が混ざる</strong>: 「未記入」や「-」が混ざると、その分だけ集計から外れます。「列名・型・書式」の表には、欠損と解析できない値の数が出ます。集計の前に見ておきます。</li>
+      <li><strong>前年度の 0 と比べて「何倍」と言う</strong>: 比例尺度でも、元の値が 0 のときは何倍とは言えません。差で示します。</li>
+      <li><strong>満足度の平均だけを並べる</strong>: 「3.8 から 3.9 に上がった」だけでは、何が変わったか分かりません。内訳も示します。</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-quiz">
+    <h2 id="h-quiz">確認問題</h2>
+    <div class="learn-quiz">
+      <h3>問 1</h3>
+      <p>郵便番号、来庁者数、申請書の区分(A・B・C)を、量的変数と質的変数に分けてください。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>量的変数は来庁者数、質的変数は郵便番号と申請書の区分</strong>です。郵便番号は数字ですが、場所を区別するための記号です。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 2</h3>
+      <p>満足度(5 段階)は、4 つの尺度のうちどれですか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>順序尺度</strong>です。大小の順番はありますが、段階の間隔が等しいとは限りません。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 3</h3>
+      <p>「今日の気温は 30 ℃ で、15 ℃ だった先月の日の 2 倍だ」という説明は正しいですか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>正しくありません</strong>。気温(℃)は間隔尺度なので、言えるのは「15 ℃ 高い」という差までです。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 4</h3>
+      <p>処理日数が 4 日の申請と 12 日の申請があります。「3 倍かかった」と言えますか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>言えます</strong>。処理日数は比例尺度です。0 日は「日数がかかっていない」ことを表すので、比に意味があります。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 5</h3>
+      <p>受付番号が 1 から始まる通し番号です。受付番号の平均から、何か分かりますか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>業務の内容は何も分かりません</strong>。通し番号の平均は、番号の真ん中あたりになるだけです。件数を知りたいなら、行を数えます。</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <nav class="learn-nav learn-nav--end" aria-label="章の移動"><a href="index.html">目次へ戻る</a><a href="02-choosing-charts.html">次の章: 2. グラフの選び方</a></nav>
+</main>
+<footer class="app-footer"><div class="learn-container"><p>この教材のデータは架空のものです。</p></div></footer>
+</body>
+</html>

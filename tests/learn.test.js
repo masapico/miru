@@ -8,24 +8,29 @@ const P = require("../js/parser.js");
 const S = require("../js/schema.js");
 const H = require("../js/histogram.js");
 const J = require("../js/project.js");
-const { DATA, SNAPSHOTS } = require("../tools/build-learn.js");
+const { DATA, SNAPSHOTS, DRAWINGS } = require("../tools/build-learn.js");
 const { FIGURES } = require("../tools/build-learn-images.js");
 
 const LEARN = path.join(__dirname, "..", "learn");
 const list = (dir, ext) => fs.readdirSync(path.join(LEARN, dir)).filter((f) => f.endsWith(ext));
 const pages = list(".", ".html").map((f) => ({ name: f, html: fs.readFileSync(path.join(LEARN, f), "utf8") }));
 
+const tables = {};
 function loadTable(name) {
+  if (tables[name]) return tables[name];
   const buf = fs.readFileSync(path.join(LEARN, "data", name));
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
-  return P.parse(P.decode(ab, "auto").text, { format: "auto", fileName: name, hasHeader: true });
+  return tables[name] = P.parse(P.decode(ab, "auto").text, { format: "auto", fileName: name, hasHeader: true });
 }
 
 /**
  * data-check の値を計算する。書き方は「データ 計算」
- *   データ: ファイル名/列名、ファイル名/列名?列名=値(絞り込み)、list:1,2,3
+ *   データ: ファイル名/列名、ファイル名/列名?条件;条件(すべてに当てはまる行)、list:1,2,3
+ *           条件は 列名=値・列名^=先頭の文字・列名<=数値
  *   計算:   n・mean・median・sd など(VizHistogram.stats の項目)
  *           bin 幅 下限 count|pct|cum|cumpct(幅の倍数で区切った階級)
+ *           range・cv(変動係数)・var(n−1 で割る分散)・sdn(n で割る標準偏差)・mode(最頻値)
+ *           share 条件(条件に当てはまる行の割合 %)
  *           grouped 幅(度数分布表から求めた平均)
  */
 function evaluate(expr) {
@@ -33,12 +38,18 @@ function evaluate(expr) {
   let values;
   if (src.startsWith("list:")) values = src.slice(5).split(",").map(Number);
   else {
-    const m = /^([^/]+)\/([^?]+)(?:\?([^=]+)=(.+))?$/.exec(src);
-    assert.ok(m, "data-check のデータを読めません: " + expr);
-    const t = loadTable(m[1]);
+    const [, file, column, conds] = /^([^/]+)\/([^?]+)(?:\?(.+))?$/.exec(src);
+    const t = loadTable(file);
     const col = (name) => { const i = t.columns.indexOf(name); assert.ok(i >= 0, "列がありません: " + name); return i; };
-    const rows = m[3] ? t.rows.filter((r) => r[col(m[3])] === m[4]) : t.rows;
-    values = rows.map((r) => S.toNumber(r[col(m[2])]));
+    const matcher = (cond) => {
+      const [, name, op, value] = /^(.+?)(\^=|<=|=)(.+)$/.exec(cond);
+      const i = col(name);
+      return (r) => (op === "=" ? r[i] === value : op === "^=" ? r[i].startsWith(value) : Number(r[i]) <= Number(value));
+    };
+    const rows = (conds ? conds.split(";") : []).reduce((rs, cond) => rs.filter(matcher(cond)), t.rows);
+    assert.ok(rows.length, "当てはまる行がありません: " + expr);
+    if (what === "share") return (rows.filter(matcher(args[0])).length / rows.length) * 100;
+    values = rows.map((r) => S.toNumber(r[col(column)]));
   }
   values.sort((a, b) => a - b);
   if (what === "bin" || what === "grouped") {
@@ -53,6 +64,11 @@ function evaluate(expr) {
     return out[args[2]];
   }
   const st = H.stats(values);
+  const count = (v) => values.filter((x) => x === v).length;
+  Object.assign(st, {
+    range: st.max - st.min, cv: st.sd / st.mean, var: st.sd ** 2, sdn: st.sd * Math.sqrt((st.n - 1) / st.n),
+    mode: values.reduce((a, b) => (count(b) > count(a) ? b : a)),
+  });
   assert.ok(what in st, "計算の名前が違います: " + expr);
   return st[what];
 }
@@ -113,7 +129,7 @@ test("リンク・画像の参照先があり、外部の読み込みやスク�
     for (const m of html.matchAll(/<img [^>]*>/g)) assert.match(m[0], /alt="[^"]+"/, name);
   }
   const images = list("images", ".svg").sort();
-  assert.deepStrictEqual(images, FIGURES.map((f) => f.file).sort());
+  assert.deepStrictEqual(images, FIGURES.map((f) => f.file).concat(Object.keys(DRAWINGS)).sort());
   assert.deepStrictEqual(images.filter((f) => !used.has(f)), [], "使っていない図");
 });
 

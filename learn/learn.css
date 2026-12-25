@@ -32,7 +32,7 @@
 .learn-try > :first-child { margin-top: 0; }
 .learn-try > :last-child { margin-bottom: 0; }
 .learn-try ol { padding-left: 1.5em; }
-.learn-try a code { white-space: nowrap; }
+.learn-try code { white-space: nowrap; }
 
 /* 計算の定義などの注意 */
 .learn-note { margin: 24px 0; padding: 12px 24px; border-left: 8px solid var(--color-semantic-warning-yellow-1); background: var(--color-primitive-yellow-50); }

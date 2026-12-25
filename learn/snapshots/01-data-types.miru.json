@@ -1,0 +1,156 @@
+{
+ "format": "miru-project",
+ "version": 1,
+ "savedAt": "2026-01-01T00:00:00.000Z",
+ "source": {
+  "name": "requests.csv",
+  "size": 18567,
+  "sha256": "5c79ace78eae5a031d798e2a34533ec9419e159a43664da21b0ee69b3821a0f5",
+  "columns": [
+   "受付番号",
+   "受付日",
+   "窓口コード",
+   "窓口",
+   "申請区分",
+   "申請方法",
+   "書類数",
+   "処理日数",
+   "満足度"
+  ]
+ },
+ "data": {
+  "encoding": "gzip+base64",
+  "bytes": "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"
+ },
+ "load": {
+  "format": "auto",
+  "encoding": "auto",
+  "sheetName": null,
+  "sheet": null,
+  "header": "yes",
+  "headerRow": null,
+  "dataRow": null,
+  "colNames": [],
+  "tz": "JST",
+  "fyStart": 4
+ },
+ "columns": [
+  {
+   "index": 0,
+   "source": "受付番号",
+   "name": "受付番号",
+   "type": "text",
+   "dtFormat": null
+  },
+  {
+   "index": 1,
+   "source": "受付日",
+   "name": "受付日",
+   "type": "datetime",
+   "dtFormat": "ymd"
+  },
+  {
+   "index": 2,
+   "source": "窓口コード",
+   "name": "窓口コード",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 3,
+   "source": "窓口",
+   "name": "窓口",
+   "type": "category",
+   "dtFormat": null
+  },
+  {
+   "index": 4,
+   "source": "申請区分",
+   "name": "申請区分",
+   "type": "category",
+   "dtFormat": null
+  },
+  {
+   "index": 5,
+   "source": "申請方法",
+   "name": "申請方法",
+   "type": "category",
+   "dtFormat": null
+  },
+  {
+   "index": 6,
+   "source": "書類数",
+   "name": "書類数",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 7,
+   "source": "処理日数",
+   "name": "処理日数",
+   "type": "number",
+   "dtFormat": null
+  },
+  {
+   "index": 8,
+   "source": "満足度",
+   "name": "満足度",
+   "type": "number",
+   "dtFormat": null
+  }
+ ],
+ "chart": {
+  "chartType": "bar",
+  "chartTypeRight": "line",
+  "x": "申請区分",
+  "ys": [
+   {
+    "name": "窓口コード",
+    "right": false
+   }
+  ],
+  "agg": "avg",
+  "aggRight": "none",
+  "bucket": "raw",
+  "split": null,
+  "range": {
+   "from": null,
+   "to": null
+  },
+  "filters": [],
+  "histogram": {
+   "rule": "auto",
+   "value": null,
+   "yMode": "count",
+   "start": null,
+   "cumulative": false,
+   "mean": false,
+   "median": false
+  },
+  "display": {
+   "tz": "JST",
+   "calendar": "gregorian"
+  },
+  "labels": {
+   "title": "",
+   "subtitle": "",
+   "xTitle": "",
+   "yTitle": "",
+   "y2Title": "",
+   "note": "",
+   "source": "架空のデータ"
+  },
+  "legend": "top",
+  "beginAtZero": false,
+  "showPoints": false,
+  "gapFactor": 3,
+  "analysis": {
+   "quadrant": false,
+   "correlation": false,
+   "regression": false
+  },
+  "colors": {},
+  "annotations": [],
+  "beforeHist": null
+ }
+}
