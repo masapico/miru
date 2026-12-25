@@ -83,18 +83,18 @@
 
   <section aria-labelledby="h-idea">
     <h2 id="h-idea">考え方</h2>
-    <h3>最小二乗法</h3>
-    <p>点の集まりに合う直線は、何本も引けそうに見えます。回帰直線は、<strong>それぞれの点と直線との縦のずれを 2 乗して合計した値が、最も小さくなる直線</strong>です。この決め方を<strong>最小二乗法</strong>といいます。縦のずれは<strong>残差</strong>といい、実際の値から予測の値を引いて求めます。</p>
+    <h3 id="t-regression">最小二乗法</h3>
+    <p>点の集まりに合う直線は、何本も引けそうに見えます。回帰直線は、<strong>それぞれの点と直線との縦のずれを 2 乗して合計した値が、最も小さくなる直線</strong>です。この決め方を<strong id="t-least-squares">最小二乗法</strong>といいます。縦のずれは<strong id="t-residual">残差</strong>といい、実際の値から予測の値を引いて求めます。</p>
     <math display="block"><mtext>傾き</mtext><mo>=</mo><mfrac><mrow><mtext>X と Y の共分散</mtext></mrow><mrow><mtext>X の分散</mtext></mrow></mfrac></math>
     <math display="block"><mtext>切片</mtext><mo>=</mo><mtext>Y の平均</mtext><mo>−</mo><mtext>傾き</mtext><mo>×</mo><mtext>X の平均</mtext></math>
     <h3>結果の読み方</h3>
     <dl>
-      <dt>傾き(回帰係数)</dt><dd>X が 1 増えたときの、Y の増え方。申請が 1 件増えると、作業時間は平均で <span data-check="monthly.csv/申請件数,作業時間 slope">0.531</span> 時間(約 32 分)増えます。</dd>
-      <dt>切片</dt><dd>X が 0 のときの Y の値。申請の数によらずかかる時間が <span data-check="monthly.csv/申請件数,作業時間 intercept">66.3</span> 時間ある、とも読めます。ただし、申請が 0 件に近い月のデータはないので、参考にとどめます。</dd>
-      <dt>決定係数 R²</dt><dd>Y のばらつきのうち、直線で説明できる割合。0 から 1 の値で、1 に近いほど点が直線の近くに集まります。ここでは <span data-check="monthly.csv/申請件数,作業時間 r2">0.849</span> なので、作業時間のばらつきの約 85% を申請件数で説明できます。X が 1 つのときは、相関係数の 2 乗(<span data-check="monthly.csv/申請件数,作業時間 r">0.922</span>²)と同じです。</dd>
+      <dt id="t-slope">傾き(回帰係数)</dt><dd>X が 1 増えたときの、Y の増え方。申請が 1 件増えると、作業時間は平均で <span data-check="monthly.csv/申請件数,作業時間 slope">0.531</span> 時間(約 32 分)増えます。</dd>
+      <dt id="t-intercept">切片</dt><dd>X が 0 のときの Y の値。申請の数によらずかかる時間が <span data-check="monthly.csv/申請件数,作業時間 intercept">66.3</span> 時間ある、とも読めます。ただし、申請が 0 件に近い月のデータはないので、参考にとどめます。</dd>
+      <dt id="t-r-squared">決定係数 R²</dt><dd>Y のばらつきのうち、直線で説明できる割合。0 から 1 の値で、1 に近いほど点が直線の近くに集まります。ここでは <span data-check="monthly.csv/申請件数,作業時間 r2">0.849</span> なので、作業時間のばらつきの約 85% を申請件数で説明できます。X が 1 つのときは、相関係数の 2 乗(<span data-check="monthly.csv/申請件数,作業時間 r">0.922</span>²)と同じです。</dd>
     </dl>
     <h3>予測してよい範囲</h3>
-    <p>データにある申請件数は、<span data-check="monthly.csv/申請件数 min">248</span> 件から <span data-check="monthly.csv/申請件数 max">478</span> 件までです。この範囲の中での予測を<strong>内挿</strong>、外への予測を<strong>外挿</strong>といいます。外挿は当たるとは限りません。1,000 件の月があれば、人が足りずに残業や手戻りが増え、直線より長くかかるかもしれません。</p>
+    <p>データにある申請件数は、<span data-check="monthly.csv/申請件数 min">248</span> 件から <span data-check="monthly.csv/申請件数 max">478</span> 件までです。この範囲の中での予測を<strong id="t-interpolation">内挿</strong>、外への予測を<strong id="t-extrapolation">外挿</strong>といいます。外挿は当たるとは限りません。1,000 件の月があれば、人が足りずに残業や手戻りが増え、直線より長くかかるかもしれません。</p>
     <h3>向きに注意する</h3>
     <p>回帰直線は、X から Y を予測するための線です。X と Y を入れ替えると、別の直線になります。予測したい方を Y(縦軸)にします。また、直線がよく当てはまっても、X が Y の原因だとは限りません(第 7 章)。</p>
     <div class="learn-note">

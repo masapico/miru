@@ -126,6 +126,29 @@ label.dads-radio:has(input:disabled) {
   line-height: 1.5;
 }
 
+.app-header__link {
+  flex: none;
+  margin-left: auto;
+  color: var(--app-key);
+  font-size: calc(14 / 16 * 1rem);
+  text-underline-offset: 0.2em;
+}
+
+.app-header__link:hover {
+  text-decoration-thickness: 3px;
+}
+
+.app-header__link:focus-visible {
+  outline: 4px solid var(--color-neutral-black);
+  outline-offset: 2px;
+}
+
+@media (max-width: 40rem) {
+  .app-header__inner:has(.app-header__link) { flex-wrap: wrap; }
+  .app-header__inner:has(.app-header__link) > div { flex: 1 1 calc(100% - 44px); }
+  .app-header__link { margin-left: 44px; }
+}
+
 .app-footer {
   margin-top: 64px;
   border-top: 1px solid var(--app-border-subtle);

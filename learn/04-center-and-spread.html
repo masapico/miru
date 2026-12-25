@@ -96,18 +96,18 @@
     <h2 id="h-idea">考え方</h2>
     <h3>代表値: 真ん中を 1 つの数で表す</h3>
     <dl>
-      <dt>平均</dt><dd>すべて足して、個数で割った値。合計と結びつくので、全体の作業量を見積もるときに向きます。</dd>
-      <dt>中央値</dt><dd>小さい順に並べたときの真ん中の値。個数が偶数なら、真ん中の 2 つの平均です。離れた値に引っ張られにくい値です。</dd>
-      <dt>最頻値</dt><dd>最も多く現れる値。処理日数では 3 日(<span data-check="requests.csv/処理日数 bin 1 2.5 count">52</span> 件)です。Miru では、ヒストグラムの最も高い棒から読み取ります。</dd>
+      <dt id="t-mean">平均</dt><dd>すべて足して、個数で割った値。合計と結びつくので、全体の作業量を見積もるときに向きます。</dd>
+      <dt id="t-median">中央値</dt><dd>小さい順に並べたときの真ん中の値。個数が偶数なら、真ん中の 2 つの平均です。離れた値に引っ張られにくい値です。</dd>
+      <dt id="t-mode">最頻値</dt><dd>最も多く現れる値。処理日数では 3 日(<span data-check="requests.csv/処理日数 bin 1 2.5 count">52</span> 件)です。Miru では、ヒストグラムの最も高い棒から読み取ります。</dd>
     </dl>
     <p>右に裾が長い分布では、多くの場合、平均が中央値より大きくなります。平均と中央値が離れていたら、分布の形を見に行く合図です。</p>
     <h3>散らばり: どれだけばらついているか</h3>
     <dl>
-      <dt>範囲</dt><dd>最大 − 最小。<span data-check="requests.csv/処理日数 max">40</span> − <span data-check="requests.csv/処理日数 min">1</span> = <span data-check="requests.csv/処理日数 range">39</span> 日。両端の 2 つの値だけで決まります。</dd>
-      <dt>四分位数</dt><dd>小さい順に並べて 4 等分する、3 つの区切りの値。小さい方から第 1 四分位・中央値・第 3 四分位です。</dd>
-      <dt>四分位範囲</dt><dd>第 3 四分位 − 第 1 四分位。<span data-check="requests.csv/処理日数 q3">12</span> − <span data-check="requests.csv/処理日数 q1">4</span> = <span data-check="requests.csv/処理日数 iqr">8</span> 日。真ん中の約半分のデータが入る幅です。</dd>
-      <dt>分散</dt><dd>「平均との差」を 2 乗して平均した値。単位も 2 乗になります。</dd>
-      <dt>標準偏差</dt><dd>分散の平方根。単位が元に戻るので、「平均からおよそどれくらい離れているか」として読めます。</dd>
+      <dt id="t-range">範囲</dt><dd>最大 − 最小。<span data-check="requests.csv/処理日数 max">40</span> − <span data-check="requests.csv/処理日数 min">1</span> = <span data-check="requests.csv/処理日数 range">39</span> 日。両端の 2 つの値だけで決まります。</dd>
+      <dt id="t-quartile">四分位数</dt><dd>小さい順に並べて 4 等分する、3 つの区切りの値。小さい方から第 1 四分位・中央値・第 3 四分位です。</dd>
+      <dt id="t-iqr">四分位範囲</dt><dd>第 3 四分位 − 第 1 四分位。<span data-check="requests.csv/処理日数 q3">12</span> − <span data-check="requests.csv/処理日数 q1">4</span> = <span data-check="requests.csv/処理日数 iqr">8</span> 日。真ん中の約半分のデータが入る幅です。</dd>
+      <dt id="t-variance">分散</dt><dd>「平均との差」を 2 乗して平均した値。単位も 2 乗になります。</dd>
+      <dt id="t-sd">標準偏差</dt><dd>分散の平方根。単位が元に戻るので、「平均からおよそどれくらい離れているか」として読めます。</dd>
     </dl>
     <math display="block"><mtext>標準偏差</mtext><mo>=</mo><msqrt><mfrac><mrow><mtext>(値 − 平均)² の合計</mtext></mrow><mrow><mtext>個数</mtext></mrow></mfrac></msqrt></math>
     <div class="learn-note">
@@ -118,12 +118,12 @@
     </div>
     <h3>違うものどうしを比べる: 変動係数と偏差値</h3>
     <dl>
-      <dt>変動係数</dt><dd>標準偏差 ÷ 平均。平均の大きさが違うグループの散らばりを比べます。電子は <span data-check="requests.csv/処理日数?申請方法=電子 sd">2.06</span> ÷ <span data-check="requests.csv/処理日数?申請方法=電子 mean">4.39</span> = <span data-check="requests.csv/処理日数?申請方法=電子 cv">0.47</span>、紙は <span data-check="requests.csv/処理日数?申請方法=紙 sd">3.96</span> ÷ <span data-check="requests.csv/処理日数?申請方法=紙 mean">12.12</span> = <span data-check="requests.csv/処理日数?申請方法=紙 cv">0.33</span>。日数のばらつきは紙の方が大きいのですが、平均に対する割合では電子の方がばらついています。</dd>
-      <dt>偏差値</dt><dd>平均を 50、標準偏差を 10 にそろえた値。集団の中での位置を表します。</dd>
+      <dt id="t-cv">変動係数</dt><dd>標準偏差 ÷ 平均。平均の大きさが違うグループの散らばりを比べます。電子は <span data-check="requests.csv/処理日数?申請方法=電子 sd">2.06</span> ÷ <span data-check="requests.csv/処理日数?申請方法=電子 mean">4.39</span> = <span data-check="requests.csv/処理日数?申請方法=電子 cv">0.47</span>、紙は <span data-check="requests.csv/処理日数?申請方法=紙 sd">3.96</span> ÷ <span data-check="requests.csv/処理日数?申請方法=紙 mean">12.12</span> = <span data-check="requests.csv/処理日数?申請方法=紙 cv">0.33</span>。日数のばらつきは紙の方が大きいのですが、平均に対する割合では電子の方がばらついています。</dd>
+      <dt id="t-t-score">偏差値</dt><dd>平均を 50、標準偏差を 10 にそろえた値。集団の中での位置を表します。</dd>
     </dl>
     <math display="block"><mtext>偏差値</mtext><mo>=</mo><mn>50</mn><mo>+</mo><mn>10</mn><mo>×</mo><mfrac><mrow><mtext>値 − 平均</mtext></mrow><mrow><mtext>標準偏差</mtext></mrow></mfrac></math>
     <h3>箱ひげ図の読み方</h3>
-    <p>四分位数を図にしたものが<strong>箱ひげ図</strong>です。Miru では描けませんが、資料で見かけることが多いので、読み方を知っておきます。</p>
+    <p>四分位数を図にしたものが<strong id="t-boxplot">箱ひげ図</strong>です。Miru では描けませんが、資料で見かけることが多いので、読み方を知っておきます。</p>
     <figure class="learn-figure">
       <img src="images/04-boxplot.svg" width="749" height="290" alt="電子と紙の処理日数の箱ひげ図。電子の箱は3日から5日、紙の箱は10日から14日">
       <figcaption>申請方法ごとの処理日数の箱ひげ図</figcaption>

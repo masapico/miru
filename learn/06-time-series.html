@@ -111,22 +111,22 @@
     <h3>時系列の 3 つの動き</h3>
     <dl>
       <dt>長期の傾向</dt><dd>何年もかけて増えたり減ったりする動き。移動平均や年度の合計で見ます。</dd>
-      <dt>季節変動</dt><dd>1 年の周期で繰り返す動き。3 月・4 月の増加や、8 月の減少がこれにあたります。</dd>
+      <dt id="t-seasonal">季節変動</dt><dd>1 年の周期で繰り返す動き。3 月・4 月の増加や、8 月の減少がこれにあたります。</dd>
       <dt>一時的な変動</dt><dd>災害、制度の変更、システム停止など、そのときだけの動き。理由を調べて記録します。</dd>
     </dl>
-    <h3>移動平均</h3>
+    <h3 id="t-moving-average">移動平均</h3>
     <p>前後の期間と平均して、細かな上下をならす方法です。平均する期間は、消したい周期に合わせます。季節変動を消したいなら 12 か月、曜日の影響を消したいなら 7 日です。</p>
     <div class="learn-note">
       <p><strong>移動平均には置き方が 2 つあります</strong></p>
       <p>この教材のデータは、その月までの 12 か月の平均を、最後の月に置いています。平均した期間の真ん中の月に置く方法もあります。最後の月に置くと、増減の変わり目が実際より遅れて現れます。</p>
     </div>
-    <h3>指数</h3>
+    <h3 id="t-index-number">指数</h3>
     <p>基準の時点を 100 として、ほかの時点の大きさを表した値です。</p>
     <math display="block"><mtext>指数</mtext><mo>=</mo><mfrac><mrow><mtext>その時点の値</mtext></mrow><mrow><mtext>基準の時点の値</mtext></mrow></mfrac><mo>×</mo><mn>100</mn></math>
     <p>データの「指数」の列は、2022 年 4 月を 100 としています。2026 年 3 月は <span data-check="monthly.csv/申請件数?年月=2026-03 mean">478</span> ÷ <span data-check="monthly.csv/申請件数?年月=2022-04 mean">336</span> × 100 = <span data-check="monthly.csv/指数?年月=2026-03 mean">142.3</span> で、基準の約 1.4 倍です。指数は、件数と金額のように、単位や大きさの違うものの変化を並べて比べるときに役立ちます。</p>
-    <h3>増減率と、比べる相手</h3>
+    <h3 id="t-growth-rate">増減率と、比べる相手</h3>
     <math display="block"><mtext>増減率(%)</mtext><mo>=</mo><mfrac><mrow><mtext>今の値 − 比べる時点の値</mtext></mrow><mrow><mtext>比べる時点の値</mtext></mrow></mfrac><mo>×</mo><mn>100</mn></math>
-    <p>前の月と比べると<strong>前月比</strong>、前の年の同じ月と比べると<strong>前年同月比</strong>です。季節変動のあるデータでは、前年同月比を使います。</p>
+    <p>前の月と比べると<strong id="t-month-on-month">前月比</strong>、前の年の同じ月と比べると<strong id="t-year-on-year">前年同月比</strong>です。季節変動のあるデータでは、前年同月比を使います。</p>
     <div class="dads-table learn-table learn-table--num" data-size="dense">
       <table class="dads-table__table" data-cell-border="bottom">
         <thead><tr><th class="dads-table__col-header" scope="col">比べ方</th><th class="dads-table__col-header" scope="col">計算</th><th class="dads-table__col-header" scope="col">結果</th></tr></thead>

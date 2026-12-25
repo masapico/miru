@@ -31,6 +31,8 @@ app.js        画面の状態・イベント。readConfig() で画面の設定�
 
 ```sh
 node --test tests/*.test.js
+node tools/build-learn.js              # 教材のデータ・スナップショットを作り、learn/*.html の保存リンクに埋め込む
+node tools/build-learn-images.js 07-   # 教材の図を Edge で作る(引数は図の名前の一部。省略時は全部)
 ```
 
 画面の確認は Edge / Chrome のヘッドレスモードで行える。`index.html` を元に、`<base href="file:///…/miru/">` を付けてサンプルを読み込むスクリプトを足した検証用ページを作業用ディレクトリに作り、`msedge --headless=new --allow-file-access-from-files --virtual-time-budget=8000 --screenshot=… --window-size=1280,1000 <URL>` で撮る(`--dump-dom` で結果の文字列も取れる)。ファイルは `document.getElementById("file-upload").addFiles([new File([text], "x.csv")])` で読み込ませられる。`index.html` の CSP に `base-uri 'none'` があるので、`<base>` は CSP の `<meta>` より前(`<head>` の直後)に入れる。
@@ -51,6 +53,18 @@ node --test tests/*.test.js
 - **Excel の読み込み**: `W.isWorkbook`(ZIP・OLE の署名か拡張子 .xlsx / .xlsm)なら、`W.open` で開いたブックを `state.file.book` に持ち(シートを替えても開き直さない)、`W.readSheet` の行の配列を `P.parseRows` に渡す。そこから先(列名の行・開始行・`rawHead`)は CSV と同じ `gridToTable`。シートは `state.loadOpt.sheet`(番号。既定は最初に表示されるシート)で、替えると新しいファイルと同じく設定を初期化する。セルの値は表示形式を付ける前の値。日付の表示形式のセルはタイムゾーンを持たない文字列(書式の細かさに合わせて `YYYY` / `YYYY-MM` / `YYYY-MM-DD` / `YYYY-MM-DD HH:mm:ss`、時刻だけは `HH:mm:ss`)にして、ほかの形式と同じ日時の推定に乗せる。経過時間(`[h]:mm`)は数値のまま。SheetJS はどんなバイト列も表として読んでしまうので、ZIP 以外は渡さない(OLE は .xls・パスワード付きとして断る)。
 - **CSV / TSV の行番号**: 列名の行・データの開始行(`headerRow` / `dataRow`)は、空行も数えた 1 始まりのレコード番号。空行は開始行で切り出した後に除く。列名の変更(`renameColumn`)は再解析せず、`state.cols` / `state.mat` などのキーをその場で付け替える。
 - サンプルは `sample/monthly_wareki.csv` と `sample/preamble_units.csv`(前置き・単位行つき)。実システムのログなど公開できないデータはコミットしない。
+
+## 教材(learn/)
+
+「Miru で学ぶ統計の基礎」。職場の実務者の独習用で、範囲は記述統計だけ(確率・推定・検定は扱わない)。`learn/` は配布 zip に入り、`tools/` は入らない。
+
+- **ページは手で編集する**(`learn/*.html`。JavaScript は使わない)。`learn/data/`・`learn/snapshots/`・`learn/images/` は `tools/` のスクリプトの出力なので、手で直さない。データを変えたら `build-learn.js` → `build-learn-images.js` → テストの順に実行する。
+- **本文の数値**には `data-check="ファイル/列?条件 計算"` を付け、`tests/learn.test.js` が Miru の計算と照合する(書式はテストの先頭のコメント)。
+- **Miru の計算の定義や画面の文言を変えたら、教材も直す**: 標準偏差は n−1、四分位数は線形補間、階級は以上・未満、回帰直線の X の扱い、手順に書いたボタン・欄の名前。文言のずれはテストでは見つからない。
+- **保存リンク**は `<a data-snapshot="ファイル名" download="ファイル名" href="">`(CSV は `data-csv`)と書き、`href` は `build-learn.js` が `data:` URI で埋める。`file://` ではファイルへの直接のリンクだと保存されずに JSON が表示されるため。スナップショットは目次と章の両方にリンクを置く。
+- **用語索引**(目次ページ)は、各章の `id="t-…"` へのリンク。用語を足すときは id と索引の両方に書く。
+- データは架空のもの。「申請窓口」の題材に合う例を使う。問題は自作し、特定の検定の名称は使わない。
+- 利用者向けの文に、ローカル・Web サーバーなどの実行環境の書き分けを入れない。
 
 ## リリース
 

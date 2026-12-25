@@ -99,7 +99,7 @@
 
   <section aria-labelledby="h-idea">
     <h2 id="h-idea">考え方</h2>
-    <h3>クロス集計表</h3>
+    <h3 id="t-cross-table">クロス集計表</h3>
     <p>2 つの分類を組み合わせて件数を数えた表を<strong>クロス集計表</strong>といいます。手順 2 のグラフで「CSV保存」を押すと、この表の件数の部分を保存できます。</p>
     <div class="dads-table learn-table learn-table--num" data-size="dense">
       <table class="dads-table__table" data-cell-border="bottom">
@@ -116,7 +116,7 @@
     <h3>行の割合と列の割合</h3>
     <p>同じ件数でも、何で割るかによって意味が変わります。</p>
     <dl>
-      <dt>行の割合(行比率)</dt><dd>横の合計で割ります。西の紙は <span data-check="requests.csv/処理日数?窓口=西;申請方法=紙 n">43</span> ÷ <span data-check="requests.csv/処理日数?窓口=西 n">59</span> = <span data-check="requests.csv/処理日数?窓口=西 share 申請方法=紙">72.9</span>%。「西の申請のうち、紙はどれだけか」を表します。</dd>
+      <dt id="t-row-column">行の割合(行比率)</dt><dd>横の合計で割ります。西の紙は <span data-check="requests.csv/処理日数?窓口=西;申請方法=紙 n">43</span> ÷ <span data-check="requests.csv/処理日数?窓口=西 n">59</span> = <span data-check="requests.csv/処理日数?窓口=西 share 申請方法=紙">72.9</span>%。「西の申請のうち、紙はどれだけか」を表します。</dd>
       <dt>列の割合(列比率)</dt><dd>縦の合計で割ります。西の紙は <span data-check="requests.csv/処理日数?窓口=西;申請方法=紙 n">43</span> ÷ <span data-check="requests.csv/処理日数?申請方法=紙 n">197</span> = <span data-check="requests.csv/処理日数?申請方法=紙 share 窓口=西">21.8</span>%。「紙の申請のうち、西が受けたのはどれだけか」を表します。</dd>
     </dl>
     <p>窓口の性格を比べたいので、ここでは行の割合を使います。</p>
@@ -131,13 +131,13 @@
         </tbody>
       </table>
     </div>
-    <p>割合の内訳をグループごとに並べて比べるには、長さを 100% にそろえた<strong>帯グラフ</strong>が向いています。Miru では描けませんが、読み方は積み上げ棒グラフと同じです。</p>
+    <p>割合の内訳をグループごとに並べて比べるには、長さを 100% にそろえた<strong id="t-band-chart">帯グラフ</strong>が向いています。Miru では描けませんが、読み方は積み上げ棒グラフと同じです。</p>
     <figure class="learn-figure">
       <img src="images/05-band.svg" width="749" height="280" alt="窓口ごとの電子と紙の割合の帯グラフ。紙の割合は北68.9%、中央38.5%、南42.0%、西72.9%">
       <figcaption>窓口ごとの申請方法の割合</figcaption>
     </figure>
     <h3>内訳が違うグループの平均に注意する</h3>
-    <p>全体の平均は、中身の割合に左右されます。どの内訳で比べても西が最も短いのに、全体では西が最も長くなりました。このように、全体と内訳で大小が逆になる現象を<strong>シンプソンのパラドックス</strong>といいます。グループの平均を比べるときは、結果に影響しそうな内訳が偏っていないかを確かめます。</p>
+    <p>全体の平均は、中身の割合に左右されます。どの内訳で比べても西が最も短いのに、全体では西が最も長くなりました。このように、全体と内訳で大小が逆になる現象を<strong id="t-simpson">シンプソンのパラドックス</strong>といいます。グループの平均を比べるときは、結果に影響しそうな内訳が偏っていないかを確かめます。</p>
   </section>
 
   <section aria-labelledby="h-calc">

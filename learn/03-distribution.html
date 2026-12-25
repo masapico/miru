@@ -78,7 +78,7 @@
 
   <section aria-labelledby="h-idea">
     <h2 id="h-idea">考え方</h2>
-    <h3>度数分布表とヒストグラム</h3>
+    <h3 id="t-histogram">度数分布表とヒストグラム</h3>
     <p>値の範囲を区切って件数を数えた表を<strong>度数分布表</strong>といい、それをグラフにしたものがヒストグラムです。5 日幅で数えると、次の表になります。</p>
     <div class="dads-table learn-table learn-table--num" data-size="dense">
       <table class="dads-table__table" data-cell-border="bottom">
@@ -97,11 +97,11 @@
       </table>
     </div>
     <dl>
-      <dt>階級・階級幅</dt><dd>区切った範囲と、その幅。Miru では「以上・未満」で区切るので、ちょうど 5 日の申請は「5 以上 10 未満」に入ります。</dd>
-      <dt>階級値</dt><dd>階級の真ん中の値。その階級を代表する値として使います。</dd>
-      <dt>度数</dt><dd>階級に入る件数。</dd>
-      <dt>相対度数</dt><dd>全体に占める割合。件数の違うグループを比べるときに使います。</dd>
-      <dt>累積度数・累積相対度数</dt><dd>小さい階級から順に足していった件数と割合。</dd>
+      <dt id="t-class">階級・階級幅</dt><dd>区切った範囲と、その幅。Miru では「以上・未満」で区切るので、ちょうど 5 日の申請は「5 以上 10 未満」に入ります。</dd>
+      <dt id="t-class-mark">階級値</dt><dd>階級の真ん中の値。その階級を代表する値として使います。</dd>
+      <dt id="t-frequency">度数</dt><dd>階級に入る件数。</dd>
+      <dt id="t-relative-frequency">相対度数</dt><dd>全体に占める割合。件数の違うグループを比べるときに使います。</dd>
+      <dt id="t-cumulative">累積度数・累積相対度数</dt><dd>小さい階級から順に足していった件数と割合。</dd>
     </dl>
     <math display="block"><mtext>相対度数(%)</mtext><mo>=</mo><mfrac><mtext>その階級の度数</mtext><mtext>度数の合計</mtext></mfrac><mo>×</mo><mn>100</mn></math>
 
@@ -125,7 +125,7 @@
       <li><strong>山はいくつあるか</strong>: 1 つか、2 つ以上か。2 つ以上なら、混ざっているグループを探します。</li>
       <li><strong>山はどこにあるか</strong>: 値がどのあたりに集まっているか。</li>
       <li><strong>裾はどちらに長いか</strong>: 左右対称か、片側に長く伸びているか。処理日数や金額には、右に裾が長い分布がよくあります。</li>
-      <li><strong>離れた値はあるか</strong>: このデータには <span data-check="requests.csv/処理日数 max">40</span> 日かかった申請が 1 件あります。ほかから大きく離れた値を<strong>外れ値</strong>といいます。</li>
+      <li><strong>離れた値はあるか</strong>: このデータには <span data-check="requests.csv/処理日数 max">40</span> 日かかった申請が 1 件あります。ほかから大きく離れた値を<strong id="t-outlier">外れ値</strong>といいます。</li>
     </ol>
 
     <h3>階級の幅の決め方</h3>

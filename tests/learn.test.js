@@ -189,6 +189,14 @@ test("スナップショットの保存リンクは learn/snapshots と同じ内
   for (const s of SNAPSHOTS) assert.deepStrictEqual([...(linked[s.file] || [])].sort(), ["chapter", "index"], s.file);
 });
 
+test("用語索引と、各章の用語の位置が対応している", () => {
+  const index = pages.find((p) => p.name === "index.html").html;
+  const linked = [...index.matchAll(/href="([^"#]+#t-[^"]+)"/g)].map((m) => m[1]).sort();
+  const ids = pages.flatMap(({ name, html }) => [...html.matchAll(/id="(t-[^"]+)"/g)].map((m) => name + "#" + m[1])).sort();
+  assert.ok(ids.length > 0);
+  assert.deepStrictEqual(linked, ids);
+});
+
 test("許諾の要る検定の名称を使わない", () => {
   const readme = fs.readFileSync(path.join(__dirname, "..", "README.md"), "utf8");
   for (const { name, html } of pages.concat({ name: "README.md", html: readme })) assert.ok(!html.includes("統計検定"), name);

@@ -52,6 +52,13 @@
 .learn-quiz p { margin: 4px 0 8px; }
 .learn-quiz .dads-accordion__summary { font-weight: bold; }
 
+/* 用語索引 */
+.learn-index { margin: 16px 0; }
+.learn-index dd { margin-left: 0; }
+.learn-index ul { margin: 4px 0 0; padding: 0; list-style: none; columns: 17rem; column-gap: 24px; }
+.learn-index li { break-inside: avoid; }
+.learn-main :target { scroll-margin-top: 4rem; background: var(--color-primitive-yellow-100); }
+
 .learn-status { font-size: 0.875rem; color: var(--app-text-muted); }
 
 @media (max-width: 30rem) {
