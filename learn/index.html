@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Miru で学ぶ統計の基礎</title>
+<link rel="stylesheet" href="../vendor/dads/global.css">
+<link rel="stylesheet" href="../vendor/dads/components/table/table.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="learn.css">
+</head>
+<body>
+<a class="app-skip-link" href="#main">本文へ移動</a>
+<header class="app-header">
+  <div class="learn-container app-header__inner">
+    <div>
+      <h1 class="app-header__title">Miru で学ぶ統計の基礎</h1>
+      <p class="app-header__lead">グラフを動かしながら、仕事のデータの読み方を身につける教材です。</p>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="learn-container learn-main">
+  <p>申請窓口の処理日数や件数といった、仕事でよく見るデータを題材にします。Miru で設定を 1 つずつ変えて変化を確かめ、そのあとで用語と計算を学びます。統計の予備知識は要りません。計算には、四則演算と平方根(√)のできる電卓を使います。</p>
+  <p>題材のデータはすべて架空のものです。実在の組織や手続きとは関係ありません。</p>
+
+  <section aria-labelledby="h-toc">
+    <h2 id="h-toc">目次</h2>
+    <div class="dads-table learn-table" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom" data-width="full">
+        <thead><tr>
+          <th class="dads-table__col-header" scope="col">章</th>
+          <th class="dads-table__col-header" scope="col">仕事での問い</th>
+        </tr></thead>
+        <tbody>
+          <tr><th scope="row">1. データの種類 <span class="learn-status">(準備中)</span></th><td>この列は平均してよいか</td></tr>
+          <tr><th scope="row">2. グラフの選び方 <span class="learn-status">(準備中)</span></th><td>何を見せたいか</td></tr>
+          <tr><th scope="row"><a href="03-distribution.html">3. 分布を見る</a></th><td>処理日数はどう散らばっているか</td></tr>
+          <tr><th scope="row">4. 代表値と散らばり <span class="learn-status">(準備中)</span></th><td>「平均 8 日」は実態を表しているか</td></tr>
+          <tr><th scope="row">5. グループの比較 <span class="learn-status">(準備中)</span></th><td>窓口ごとに差があるか</td></tr>
+          <tr><th scope="row">6. 時系列 <span class="learn-status">(準備中)</span></th><td>申請は増えているか</td></tr>
+          <tr><th scope="row">7. 相関 <span class="learn-status">(準備中)</span></th><td>書類が多いほど遅くなるか</td></tr>
+          <tr><th scope="row">8. 回帰直線 <span class="learn-status">(準備中)</span></th><td>件数から必要な工数を見積もれるか</td></tr>
+          <tr><th scope="row">演習 <span class="learn-status">(準備中)</span></th><td>改善案を 1 枚で報告する</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-how">
+    <h2 id="h-how">進め方</h2>
+    <p>教材のページと Miru を、別のタブか左右に並べて開きます。各章には、題材のデータとグラフの設定が入った<strong>スナップショット</strong>(<code>.miru.json</code> で終わるファイル)があります。</p>
+    <h3>Miru のフォルダを自分の PC に置いている場合</h3>
+    <ol>
+      <li><a href="../index.html" target="_blank" rel="noopener">Miru を開き</a>、「スナップショットを開く」を押します。</li>
+      <li>Miru のフォルダの中の <code>learn/snapshots</code> から、章に書かれた名前のファイルを選びます。</li>
+    </ol>
+    <h3>Web サーバーにある Miru を使っている場合</h3>
+    <ol>
+      <li>章の中のリンクを押して、スナップショットを保存します。</li>
+      <li>Miru の「スナップショットを開く」で、保存したファイルを選びます。</li>
+    </ol>
+    <p>設定を変えすぎて元に戻したくなったら、同じスナップショットを開き直してください。</p>
+    <p>教材のページは印刷して使えます。確認問題の答えは、開いてあるものだけが印刷されます。</p>
+  </section>
+
+  <section aria-labelledby="h-scope">
+    <h2 id="h-scope">この教材で扱わないこと</h2>
+    <p>この教材は、手元のデータを整理して読み取る方法(記述統計)に絞っています。次の内容は扱いません。</p>
+    <ul>
+      <li>確率、二項分布・正規分布</li>
+      <li>一部のデータから全体を推し量る方法(区間推定、仮説検定)</li>
+      <li>幹葉図、モザイク図、レーダーチャート、バブルチャート、ローソク足</li>
+    </ul>
+  </section>
+</main>
+<footer class="app-footer"><div class="learn-container"><p><a href="../index.html">Miru を開く</a></p></div></footer>
+</body>
+</html>

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3. 分布を見る | Miru で学ぶ統計の基礎</title>
+<link rel="stylesheet" href="../vendor/dads/global.css">
+<link rel="stylesheet" href="../vendor/dads/components/table/table.css">
+<link rel="stylesheet" href="../vendor/dads/components/accordion/accordion.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="learn.css">
+</head>
+<body>
+<a class="app-skip-link" href="#main">本文へ移動</a>
+<header class="app-header">
+  <div class="learn-container app-header__inner">
+    <div>
+      <p class="app-header__lead">Miru で学ぶ統計の基礎</p>
+      <h1 class="app-header__title">3. 分布を見る</h1>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="learn-container learn-main">
+  <nav class="learn-nav" aria-label="教材"><a href="index.html">目次へ戻る</a><a href="../index.html" target="_blank" rel="noopener">Miru を開く(別のタブ)</a></nav>
+
+  <p class="learn-question">申請の処理には何日かかっているか。早いものと遅いものは、どう散らばっているか。</p>
+  <p>この章を終えると、次のことができるようになります。</p>
+  <ul>
+    <li>ヒストグラムを作り、分布の形を言葉で説明する</li>
+    <li>階級の幅を変えて、見落としがないか確かめる</li>
+    <li>「何日以内に何 % が終わったか」を度数分布表から読み取る</li>
+  </ul>
+
+  <section aria-labelledby="h-try">
+    <h2 id="h-try">やってみる</h2>
+    <p>使うのは、1 年間の申請 <span data-check="requests.csv/処理日数 n">400</span> 件の明細です。1 行が 1 件の申請で、受付日、窓口、申請方法(電子・紙)、処理日数などの列があります。データは架空のものです。</p>
+    <div class="learn-try">
+      <p><strong>準備</strong>: Miru の「スナップショットを開く」で、<code>learn/snapshots</code> フォルダの <a href="snapshots/03-distribution.miru.json" download><code>03-distribution.miru.json</code></a> を開きます。(<a href="index.html#h-how">開き方の説明</a>)</p>
+    </div>
+
+    <h3>1. まず全体を眺める</h3>
+    <p>処理日数を 10 日ごとに区切り、それぞれの件数を棒の高さで表したグラフが出ます。これが<strong>ヒストグラム</strong>です。</p>
+    <figure class="learn-figure">
+      <img src="images/03-width10.svg" width="749" height="544" alt="処理日数を10日幅で区切ったヒストグラム。0以上10未満が235件、10以上20未満が158件で、右へ行くほど低くなる">
+      <figcaption>階級幅 10 日。10 日未満が最も多く、右へ行くほど減っていくように見える</figcaption>
+    </figure>
+    <p>このグラフだけなら、「ほとんどが 20 日未満で終わり、早く終わる申請ほど多い」と説明したくなります。</p>
+
+    <h3>2. 区切りを細かくする</h3>
+    <div class="learn-try">
+      <ol>
+        <li>「階級幅」の 10 を <strong>5</strong> に変えます。15 日未満の 3 本が、ほぼ同じ高さになります。</li>
+        <li>続けて <strong>1</strong> に変えます。山はいくつ見えますか。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/03-width1.svg" width="749" height="544" alt="処理日数を1日幅で数えたヒストグラム。3日と11日のあたりに2つの山があり、8日のあたりが谷になっている">
+      <figcaption>階級幅 1 日。3 日と 11 日のあたりに山が 2 つあり、間の 8 日は少ない</figcaption>
+    </figure>
+    <p>3 日(<span data-check="requests.csv/処理日数 bin 1 2.5 count">52</span> 件)と 11 日(<span data-check="requests.csv/処理日数 bin 1 10.5 count">31</span> 件)のあたりに、山が 2 つ現れました。間の 8 日は <span data-check="requests.csv/処理日数 bin 1 7.5 count">11</span> 件しかありません。10 日幅では、この谷が 1 本の棒の中に隠れていました。</p>
+
+    <h3>3. 山が 2 つある理由を探す</h3>
+    <p>山が 2 つあるときは、性質の違うグループが混ざっていることがよくあります。申請方法で分けてみます。</p>
+    <div class="learn-try">
+      <ol>
+        <li>「系列の分割」で <strong>申請方法</strong> を選びます。</li>
+        <li>グラフの下の「要約統計量」で、電子と紙の「中央値」を比べます。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/03-split.svg" width="749" height="544" alt="申請方法で色分けしたヒストグラム。電子は4日前後、紙は12日前後に山がある">
+      <figcaption>申請方法で分けた分布。左の山は電子、右の山は紙</figcaption>
+    </figure>
+    <p>左の山は電子申請(中央値 <span data-check="requests.csv/処理日数?申請方法=電子 median">4</span> 日)、右の山は紙の申請(中央値 <span data-check="requests.csv/処理日数?申請方法=紙 median">12</span> 日)でした。中央値は、小さい順に並べたときの真ん中の値です(次の章で詳しく扱います)。「処理日数」とひとまとめにするより、申請方法ごとに説明した方が実態に合います。</p>
+  </section>
+
+  <section aria-labelledby="h-idea">
+    <h2 id="h-idea">考え方</h2>
+    <h3>度数分布表とヒストグラム</h3>
+    <p>値の範囲を区切って件数を数えた表を<strong>度数分布表</strong>といい、それをグラフにしたものがヒストグラムです。5 日幅で数えると、次の表になります。</p>
+    <div class="dads-table learn-table learn-table--num" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">階級(日)</th><th class="dads-table__col-header" scope="col">階級値</th><th class="dads-table__col-header" scope="col">度数(件)</th><th class="dads-table__col-header" scope="col">相対度数(%)</th><th class="dads-table__col-header" scope="col">累積度数(件)</th><th class="dads-table__col-header" scope="col">累積相対度数(%)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">0 以上 5 未満</th><td>2.5</td><td data-check="requests.csv/処理日数 bin 5 0 count">118</td><td data-check="requests.csv/処理日数 bin 5 0 pct">29.5</td><td data-check="requests.csv/処理日数 bin 5 0 cum">118</td><td data-check="requests.csv/処理日数 bin 5 0 cumpct">29.5</td></tr>
+          <tr><th scope="row">5 以上 10 未満</th><td>7.5</td><td data-check="requests.csv/処理日数 bin 5 5 count">117</td><td data-check="requests.csv/処理日数 bin 5 5 pct">29.25</td><td data-check="requests.csv/処理日数 bin 5 5 cum">235</td><td data-check="requests.csv/処理日数 bin 5 5 cumpct">58.75</td></tr>
+          <tr><th scope="row">10 以上 15 未満</th><td>12.5</td><td data-check="requests.csv/処理日数 bin 5 10 count">130</td><td data-check="requests.csv/処理日数 bin 5 10 pct">32.5</td><td data-check="requests.csv/処理日数 bin 5 10 cum">365</td><td data-check="requests.csv/処理日数 bin 5 10 cumpct">91.25</td></tr>
+          <tr><th scope="row">15 以上 20 未満</th><td>17.5</td><td data-check="requests.csv/処理日数 bin 5 15 count">28</td><td data-check="requests.csv/処理日数 bin 5 15 pct">7</td><td data-check="requests.csv/処理日数 bin 5 15 cum">393</td><td data-check="requests.csv/処理日数 bin 5 15 cumpct">98.25</td></tr>
+          <tr><th scope="row">20 以上 25 未満</th><td>22.5</td><td data-check="requests.csv/処理日数 bin 5 20 count">3</td><td data-check="requests.csv/処理日数 bin 5 20 pct">0.75</td><td data-check="requests.csv/処理日数 bin 5 20 cum">396</td><td data-check="requests.csv/処理日数 bin 5 20 cumpct">99</td></tr>
+          <tr><th scope="row">25 以上 30 未満</th><td>27.5</td><td data-check="requests.csv/処理日数 bin 5 25 count">3</td><td data-check="requests.csv/処理日数 bin 5 25 pct">0.75</td><td data-check="requests.csv/処理日数 bin 5 25 cum">399</td><td data-check="requests.csv/処理日数 bin 5 25 cumpct">99.75</td></tr>
+          <tr><th scope="row">30 以上 35 未満</th><td>32.5</td><td data-check="requests.csv/処理日数 bin 5 30 count">0</td><td data-check="requests.csv/処理日数 bin 5 30 pct">0</td><td data-check="requests.csv/処理日数 bin 5 30 cum">399</td><td data-check="requests.csv/処理日数 bin 5 30 cumpct">99.75</td></tr>
+          <tr><th scope="row">35 以上 40 未満</th><td>37.5</td><td data-check="requests.csv/処理日数 bin 5 35 count">0</td><td data-check="requests.csv/処理日数 bin 5 35 pct">0</td><td data-check="requests.csv/処理日数 bin 5 35 cum">399</td><td data-check="requests.csv/処理日数 bin 5 35 cumpct">99.75</td></tr>
+          <tr><th scope="row">40 以上 45 未満</th><td>42.5</td><td data-check="requests.csv/処理日数 bin 5 40 count">1</td><td data-check="requests.csv/処理日数 bin 5 40 pct">0.25</td><td data-check="requests.csv/処理日数 bin 5 40 cum">400</td><td data-check="requests.csv/処理日数 bin 5 40 cumpct">100</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <dl>
+      <dt>階級・階級幅</dt><dd>区切った範囲と、その幅。Miru では「以上・未満」で区切るので、ちょうど 5 日の申請は「5 以上 10 未満」に入ります。</dd>
+      <dt>階級値</dt><dd>階級の真ん中の値。その階級を代表する値として使います。</dd>
+      <dt>度数</dt><dd>階級に入る件数。</dd>
+      <dt>相対度数</dt><dd>全体に占める割合。件数の違うグループを比べるときに使います。</dd>
+      <dt>累積度数・累積相対度数</dt><dd>小さい階級から順に足していった件数と割合。</dd>
+    </dl>
+    <math display="block"><mtext>相対度数(%)</mtext><mo>=</mo><mfrac><mtext>その階級の度数</mtext><mtext>度数の合計</mtext></mfrac><mo>×</mo><mn>100</mn></math>
+
+    <h3>「何日以内に何 % が終わったか」を読む</h3>
+    <div class="learn-try">
+      <ol>
+        <li>「系列の分割」を <strong>分割しない</strong> に戻し、「階級幅」を <strong>5</strong> にします。</li>
+        <li>「縦軸」で <strong>相対度数(%)</strong> を選び、「累積相対度数の折れ線を表示する(右軸)」にチェックを入れます。</li>
+        <li>「CSV保存」を押すと、上と同じ度数分布表を保存できます。</li>
+      </ol>
+    </div>
+    <figure class="learn-figure">
+      <img src="images/03-cumulative.svg" width="749" height="544" alt="5日幅の相対度数の棒と、累積相対度数の折れ線。折れ線は15日のところで約91%に達する">
+      <figcaption>棒は相対度数(左軸)、折れ線は累積相対度数(右軸)</figcaption>
+    </figure>
+    <p>表の「10 以上 15 未満」の累積相対度数は <span data-check="requests.csv/処理日数 bin 5 10 cumpct">91.25</span>% です。つまり、約 91% の申請が 15 日未満で終わっています。処理期間の目安を決めるときは、平均よりも、この読み方が役に立ちます。</p>
+
+    <h3>分布の形を言葉にする</h3>
+    <p>ヒストグラムを見たら、次の順に確かめると説明しやすくなります。</p>
+    <ol>
+      <li><strong>山はいくつあるか</strong>: 1 つか、2 つ以上か。2 つ以上なら、混ざっているグループを探します。</li>
+      <li><strong>山はどこにあるか</strong>: 値がどのあたりに集まっているか。</li>
+      <li><strong>裾はどちらに長いか</strong>: 左右対称か、片側に長く伸びているか。処理日数や金額には、右に裾が長い分布がよくあります。</li>
+      <li><strong>離れた値はあるか</strong>: このデータには <span data-check="requests.csv/処理日数 max">40</span> 日かかった申請が 1 件あります。ほかから大きく離れた値を<strong>外れ値</strong>といいます。</li>
+    </ol>
+
+    <h3>階級の幅の決め方</h3>
+    <p>幅が広すぎると特徴が隠れ、狭すぎると細かなでこぼこばかりが目立ちます。正解は 1 つではないので、2〜3 通りの幅で描いて、同じことが言えるかを確かめます。Miru の「階級の決め方」を「自動」にすると、件数と散らばりに応じた幅になります。最初の目安に使ってください。</p>
+  </section>
+
+  <section aria-labelledby="h-calc">
+    <h2 id="h-calc">電卓で確かめる</h2>
+    <p>8 件の処理日数が <strong>2, 3, 4, 5, 6, 8, 11, 13</strong>(日)のとき、5 日幅の度数分布表を作ります。表を見る前に、紙に書いてみてください。</p>
+    <div class="dads-table learn-table learn-table--num" data-size="dense">
+      <table class="dads-table__table" data-cell-border="bottom">
+        <thead><tr><th class="dads-table__col-header" scope="col">階級(日)</th><th class="dads-table__col-header" scope="col">階級値</th><th class="dads-table__col-header" scope="col">度数</th><th class="dads-table__col-header" scope="col">相対度数(%)</th><th class="dads-table__col-header" scope="col">累積相対度数(%)</th><th class="dads-table__col-header" scope="col">階級値 × 度数</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">0 以上 5 未満</th><td>2.5</td><td data-check="list:2,3,4,5,6,8,11,13 bin 5 0 count">3</td><td data-check="list:2,3,4,5,6,8,11,13 bin 5 0 pct">37.5</td><td data-check="list:2,3,4,5,6,8,11,13 bin 5 0 cumpct">37.5</td><td>7.5</td></tr>
+          <tr><th scope="row">5 以上 10 未満</th><td>7.5</td><td data-check="list:2,3,4,5,6,8,11,13 bin 5 5 count">3</td><td data-check="list:2,3,4,5,6,8,11,13 bin 5 5 pct">37.5</td><td data-check="list:2,3,4,5,6,8,11,13 bin 5 5 cumpct">75</td><td>22.5</td></tr>
+          <tr><th scope="row">10 以上 15 未満</th><td>12.5</td><td data-check="list:2,3,4,5,6,8,11,13 bin 5 10 count">2</td><td data-check="list:2,3,4,5,6,8,11,13 bin 5 10 pct">25</td><td data-check="list:2,3,4,5,6,8,11,13 bin 5 10 cumpct">100</td><td>25</td></tr>
+          <tr><th scope="row">合計</th><td></td><td>8</td><td>100</td><td></td><td>55</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>ちょうど 5 日の 1 件は、「0 以上 5 未満」ではなく「5 以上 10 未満」に入ります。</p>
+    <p>元の値が分からず、度数分布表だけがあるときは、階級値を使って平均のおおよその値を求められます。</p>
+    <math display="block"><mtext>平均</mtext><mo>≒</mo><mfrac><mtext>(階級値 × 度数)の合計</mtext><mtext>度数の合計</mtext></mfrac><mo>=</mo><mfrac><mn>55</mn><mn>8</mn></mfrac><mo>=</mo><mn data-check="list:2,3,4,5,6,8,11,13 grouped 5">6.875</mn></math>
+    <p>元の 8 件から求めた平均は 52 ÷ 8 = <span data-check="list:2,3,4,5,6,8,11,13 mean">6.5</span> 日です。同じ階級の値をすべて階級値とみなしているので、少しずれます。</p>
+  </section>
+
+  <section aria-labelledby="h-pitfall">
+    <h2 id="h-pitfall">仕事での落とし穴</h2>
+    <ul>
+      <li><strong>1 つの幅だけで判断する</strong>: 10 日幅のグラフでは、2 つの山に気づけませんでした。報告の前に、幅を変えて確かめます。</li>
+      <li><strong>件数の違うグループを度数で比べる</strong>: 件数の多いグループの棒が高くなるのは当然です。形を比べるときは相対度数にします。</li>
+      <li><strong>棒グラフと混同する</strong>: 棒グラフは窓口などの項目ごとの量を比べるもので、項目の順番を入れ替えられます。ヒストグラムの横軸は数値の範囲なので、入れ替えられません。</li>
+      <li><strong>外れ値を黙って除く</strong>: まず入力の間違いか、実際に起きたことかを確かめます。除いて分析したときは、件数と理由を注記します。</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-quiz">
+    <h2 id="h-quiz">確認問題</h2>
+    <div class="learn-quiz">
+      <h3>問 1</h3>
+      <p>5 日幅の度数分布表で、処理日数がちょうど 10 日の申請は、どの階級に入りますか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>10 以上 15 未満</strong>です。階級は「以上・未満」で区切るので、境目の値は右側の階級に入ります。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 2</h3>
+      <p>5 日幅の度数分布表から、10 日未満で終わった申請の割合を求めてください。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>約 59%</strong>(<span data-check="requests.csv/処理日数 bin 5 5 cumpct">58.75</span>%)です。「5 以上 10 未満」の累積相対度数を読みます。(<span data-check="requests.csv/処理日数 bin 5 0 count">118</span> + <span data-check="requests.csv/処理日数 bin 5 5 count">117</span>) ÷ <span data-check="requests.csv/処理日数 n">400</span> でも求められます。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 3</h3>
+      <p>処理期間の目安を「15 日未満」と決めました。この 1 年間で、目安に収まらなかった申請は何件ですか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>35 件</strong>です。全体の <span data-check="requests.csv/処理日数 n">400</span> 件から、15 日未満の累積度数 <span data-check="requests.csv/処理日数 bin 5 10 cum">365</span> 件を引きます。割合では 100 − <span data-check="requests.csv/処理日数 bin 5 10 cumpct">91.25</span> = 8.75% です。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 4</h3>
+      <p>同僚が 10 日幅のヒストグラムだけを見て、「早く終わる申請ほど多い」と報告しようとしています。何と助言しますか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>階級幅を狭くして確かめるように</strong>伝えます。1 日幅にすると、3 日と 11 日のあたりに山が 2 つあり、「早いほど多い」とは言えません。申請方法で分けると、電子と紙の違いとして説明できます。</p>
+        </div>
+      </details>
+    </div>
+    <div class="learn-quiz">
+      <h3>問 5</h3>
+      <p>A 窓口の 200 件と B 窓口の 20 件について、処理日数の分布の形を比べます。縦軸は度数と相対度数のどちらにしますか。</p>
+      <details class="dads-accordion">
+        <summary class="dads-accordion__summary">
+          <span class="dads-accordion__icon"><svg class="dads-accordion__icon-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/></svg></span>
+          答えを見る
+        </summary>
+        <div class="dads-accordion__content">
+          <p><strong>相対度数</strong>です。度数のままだと B 窓口の棒が低すぎて、形を比べられません。ただし、20 件しかない B 窓口では 1 件が 5% にあたります。細かなでこぼこは読みすぎないようにします。</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <nav class="learn-nav learn-nav--end" aria-label="章の移動"><a href="index.html">目次へ戻る</a></nav>
+</main>
+<footer class="app-footer"><div class="learn-container"><p>この教材のデータは架空のものです。</p></div></footer>
+</body>
+</html>
