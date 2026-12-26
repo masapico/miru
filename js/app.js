@@ -3,7 +3,7 @@
  */
 (function () {
   "use strict";
-  var D = window.VizDate, P = window.VizParser, S = window.VizSchema, T = window.VizTransform, V = window.VizChart, H = window.VizHistogram, W = window.VizWorkbook, A = window.VizAnalysis, J = window.VizProject, SAMPLE = window.VizSample;
+  var D = window.VizDate, P = window.VizParser, S = window.VizSchema, T = window.VizTransform, V = window.VizChart, H = window.VizHistogram, W = window.VizWorkbook, A = window.VizAnalysis, J = window.VizProject;
 
   var CHART_TYPES = [
     ["line", "折れ線"], ["area", "面"], ["bar", "棒"],
@@ -51,7 +51,7 @@
     distChart: null,
     distRes: null,
     distCfg: null,
-    // データなしのスナップショット {project, fileName, warnings}。次に選ばれたデータファイルに当てる
+    // データなしのスナップショット(v1.5.0 以前の「設定だけ」){project, fileName, warnings}。次に選ばれたデータファイルに当てる
     pendingProject: null,
     // 読み込み中のデータに当てるスナップショット {project, warnings}(loadDataNow が受け取って消す)
     applying: null,
@@ -2583,20 +2583,21 @@
 
   function openSaveDialog() {
     if (!state.file || !state.table) return;
-    $("save-size").textContent = "元のデータ「" + state.file.name + "」(" + fmtBytes(state.file.size) + ")を圧縮して含めます。";
+    $("save-size").textContent = "元のデータ「" + state.file.name + "」(" + fmtBytes(state.file.size) + ")を圧縮して入れます。";
+    $("save-dialog").returnValue = ""; // Esc で閉じると前回の値が残り、保存したことになるため
     $("save-dialog").showModal();
   }
 
-  /** スナップショットを書き出す。withData ならデータファイルを圧縮して同梱する */
-  function saveProject(withData) {
+  /** スナップショットを書き出す。データファイルを圧縮して必ず同梱する */
+  function saveProject() {
     if (!state.file || !state.table) return;
     flushRender();
     var p = snapshot();
     var file = state.file;
     var work = workKey();
-    var big = withData && file.size >= LOADING_MIN_BYTES;
+    var big = file.size >= LOADING_MIN_BYTES;
     if (big) showLoading("スナップショットを作成しています…(" + file.name + "、" + fmtBytes(file.size) + ")");
-    Promise.all([J.sha256(file.buf), withData ? J.encodeData(file.buf) : null]).then(function (r) {
+    Promise.all([J.sha256(file.buf), J.encodeData(file.buf)]).then(function (r) {
       p.source.sha256 = r[0];
       p.data = r[1];
       var blob = new Blob([J.serialize(p)], { type: "application/json" });
@@ -2688,7 +2689,7 @@
     return null;
   }
 
-  /** データなしのスナップショット: データファイルを選んでもらう */
+  /** データなしのスナップショット(いまは保存できないが、以前のファイルは開ける): データファイルを選んでもらう */
   function waitForData(p, fileName, warnings) {
     state.pendingProject = { project: p, fileName: fileName, warnings: warnings };
     var s = p.source;
@@ -2891,9 +2892,6 @@
 
   /** データの要約(ファイルのドロップも受ける)と、ドロップ欄の外に落としたときの対策 */
   function hookLoadBar() {
-    $("btn-sample").addEventListener("click", function () {
-      $("file-upload").addFiles([new File([SAMPLE.text], SAMPLE.name, { type: "text/csv" })]);
-    });
     $("btn-data-settings").addEventListener("click", function () { setDataSettings($("load-result").hidden); });
     $("btn-other-file").addEventListener("click", pickDataFile);
     $("btn-other-project").addEventListener("click", function () { $("project-input").click(); });
@@ -2937,8 +2935,7 @@
     hookNoteEvents();
     $("btn-save-project").addEventListener("click", openSaveDialog);
     $("save-dialog").addEventListener("close", function () {
-      if ($("save-dialog").returnValue !== "save") return;
-      saveProject((document.querySelector('input[name="saveData"]:checked') || {}).value !== "no");
+      if ($("save-dialog").returnValue === "save") saveProject();
     });
     $("btn-open-project").addEventListener("click", function () { $("project-input").click(); });
     $("project-input").addEventListener("change", function (e) {

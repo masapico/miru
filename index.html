@@ -34,7 +34,7 @@
       <path d="M3 21V3h2v16h16v2H3Zm4-4V10h3v7H7Zm5 0V6h3v11h-3Zm5 0v-4h3v4h-3Z" fill="currentcolor"/>
     </svg>
     <div>
-      <p class="app-header__title">Miru<span class="app-header__sub">v1.5.0 - データ可視化ツール</span></p>
+      <p class="app-header__title">Miru<span class="app-header__sub">v1.5.2 - データ可視化ツール</span></p>
       <p class="app-header__lead">CSVやExcelファイルをブラウザ内で読み込んでグラフを作成します。サーバーへ送信されません。</p>
     </div>
     <a class="app-header__link" href="learn/index.html" target="_blank" rel="noopener">統計を学ぶ(別のタブ)</a>
@@ -89,10 +89,6 @@
       </template>
     </dads-file-upload>
 
-    <div class="app-project-open">
-      <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-sample">サンプルデータで試す</button>
-      <span class="app-text-muted">手元にファイルがなくても、架空の月次データ(地域別の申請件数と処理日数)で操作を試せます。</span>
-    </div>
     <div class="app-project-open">
       <button class="dads-button" data-type="outline" data-size="sm" type="button" id="btn-open-project">スナップショットを開く</button>
       <span class="app-text-muted">「スナップショットを保存」で保存した .miru.json を開くと、同じグラフを再現します。ファイルの選択欄に入れても開けます。</span>
@@ -797,23 +793,9 @@
 <dialog id="save-dialog" class="app-dialog" aria-labelledby="save-dialog-heading">
   <form method="dialog" class="app-stack">
     <h2 id="save-dialog-heading" class="app-dialog__heading">スナップショットを保存</h2>
-    <p class="app-text-muted">読み込みの設定・列の型と書式・グラフの設定・絞り込み・色・コメントを、スナップショット(.miru.json)に保存します。</p>
-    <fieldset class="dads-form-control-label app-dialog__choices" data-size="sm">
-      <legend class="dads-form-control-label__legend">
-        <span class="dads-form-control-label__label">データ</span>
-      </legend>
-      <label class="dads-radio" data-size="sm">
-        <span class="dads-radio__radio"><input class="dads-radio__input" type="radio" name="saveData" value="yes" checked aria-describedby="save-size"></span>
-        <span class="dads-radio__label">データを含める(推奨)</span>
-      </label>
-      <p id="save-size" class="app-text-muted app-check-help"></p>
-      <label class="dads-radio" data-size="sm">
-        <span class="dads-radio__radio"><input class="dads-radio__input" type="radio" name="saveData" value="no" aria-describedby="save-nodata-help"></span>
-        <span class="dads-radio__label">設定だけ</span>
-      </label>
-      <p id="save-nodata-help" class="app-text-muted app-check-help">開くときにデータファイルを選びます。保存時と同じデータかはハッシュ(SHA-256)で確かめます</p>
-    </fieldset>
-    <p class="app-dialog__caution">データを含めたスナップショットは、元のデータをすべて含みます。受け渡しの際は、元のデータと同じ扱いにしてください。</p>
+    <p>いまのグラフを、後から開いて続きから直せるファイル(.miru.json)です。元のデータと、読み込みの設定・列の型と書式・グラフの設定・絞り込み・色・コメントが入ります。</p>
+    <p id="save-size" class="app-text-muted"></p>
+    <p class="app-dialog__caution">元のデータがすべて入ります(絞り込みで表示していない行や、グラフに使っていない列も含みます)。受け渡しの際は、元のデータと同じ扱いにしてください。</p>
     <div class="app-inline-buttons app-dialog__buttons">
       <button class="dads-button" data-type="solid-fill" data-size="md" type="submit" value="save">保存する</button>
       <button class="dads-button" data-type="outline" data-size="md" type="submit" value="cancel">キャンセル</button>
@@ -844,7 +826,6 @@
 <script src="js/analysis.js"></script>
 <script src="js/project.js"></script>
 <script src="js/chart-view.js"></script>
-<script src="js/sample-data.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

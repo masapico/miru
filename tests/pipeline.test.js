@@ -544,9 +544,3 @@ test("値の大きさが 20 倍以上違う列を見つける(分割した系列
   assert.deepEqual(T.smallScaleYs([s("件数", 1, 1000), s("日数", 1, 2, "y2")]), []); // 右軸は対象外
   assert.deepEqual(T.smallScaleYs([s("件数", 1, 1000), s("空", null, null), s("零", 0, 0)]), []);
 });
-
-test("画面から開くサンプルは sample/monthly_wareki.csv と同じ", () => {
-  const sample = require("../js/sample-data.js");
-  const file = fs.readFileSync(path.join(__dirname, "..", "sample", sample.name), "utf8");
-  assert.equal(sample.text, file.replace(/\r\n/g, "\n"));
-});

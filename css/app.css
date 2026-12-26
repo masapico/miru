@@ -840,13 +840,7 @@ label.dads-radio:has(input:disabled) {
   font-size: 1.25rem;
 }
 
-.app-dialog__choices {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
+.app-dialog p { margin: 0; }
 
 .app-dialog__caution {
   margin: 0;
