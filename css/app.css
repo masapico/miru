@@ -859,3 +859,94 @@ label.dads-radio:has(input:disabled) {
 .app-dialog__buttons {
   justify-content: flex-end;
 }
+
+/* ---------- 読み込んだデータの要約 ---------- */
+
+.app-load-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--app-border-subtle);
+  border-radius: 8px;
+  background: var(--app-surface-sub);
+}
+
+.app-load-bar .app-stats {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* ファイルをドラッグして重ねている間 */
+.app-load-bar--over {
+  outline: 2px dashed var(--app-key);
+  outline-offset: 2px;
+}
+
+/* 読み込んだ後は、グラフが早く見えるように上の余白を詰める */
+.app-loaded .app-main { padding-top: 16px; }
+.app-loaded .app-chart-canvas:not(.app-dist-canvas) { height: clamp(320px, calc(100vh - 400px), 600px); }
+.app-loaded .app-section + .app-section { margin-top: 24px; }
+.app-loaded .app-section > .dads-heading { margin-bottom: 8px; }
+
+#h-viz:focus,
+#chart-notes:focus { outline: none; }
+
+/* ---------- ツールバーの保存・結果の表示 ---------- */
+
+.app-save { position: relative; }
+
+.app-save-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.app-save-menu__item + .app-save-menu__item { margin-top: 8px; }
+
+.app-save-menu__item p,
+.app-save-menu__hint {
+  margin: 0;
+  padding-left: 12px;
+  line-height: 1.5;
+}
+
+.app-save-menu__hint {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--app-border-subtle);
+}
+
+.app-status {
+  margin: 0 0 8px;
+  font-size: calc(14 / 16 * 1rem);
+}
+
+.app-status:empty { margin: 0; }
+.app-status--error { color: var(--color-semantic-error-1); font-weight: bold; }
+
+.app-notes .app-hint-button { display: inline-flex; width: auto; min-width: 0; min-height: 0; padding: 0 4px; vertical-align: baseline; }
+
+.app-chart-icon {
+  margin-right: 6px;
+  vertical-align: -4px;
+  color: var(--app-text-muted);
+}
+
+.app-chart-area > .app-chart-meta { margin-bottom: 8px; }
+
+/* 狭い画面ではボタンが左に寄るので、一覧も左にそろえる */
+@media (max-width: 48rem) {
+  .app-save-menu { right: auto; left: 0; }
+}

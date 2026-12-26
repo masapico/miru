@@ -6,7 +6,7 @@ Miru は閉域網で使うデータ可視化ツール。CSV / TSV / Excel(.xlsx 
 ## 守ること
 
 - **外部と通信しない**: CDN・Web フォント・外部 API は使わない。ライブラリは `vendor/` に同梱し、`vendor/LICENSES.md` に版・取得元・改変点を書く。vendor のファイルはなるべく改変しない(必要な補いはアプリ側のコードで行う)。
-- **ビルドなし・ES Modules なし**: 各ファイルは IIFE で、`window.VizDate` / `VizWorkbook` / `VizParser` / `VizSchema` / `VizHistogram` / `VizTransform` / `VizAnalysis` / `VizProject` / `VizChart` に公開する。`index.html` の `<script>` の並び順が依存関係の順。
+- **ビルドなし・ES Modules なし**: 各ファイルは IIFE で、`window.VizDate` / `VizWorkbook` / `VizParser` / `VizSchema` / `VizHistogram` / `VizTransform` / `VizAnalysis` / `VizProject` / `VizChart` / `VizSample` に公開する。`index.html` の `<script>` の並び順が依存関係の順。
 - **DOM に依存させない**: `js/datetime.js`・`workbook.js`・`parser.js`・`schema.js`・`histogram.js`・`transform.js`・`analysis.js`・`project.js` は Node でテストするため、DOM を使わない(`module.exports` にも公開している)。
 - **画面は デジタル庁デザインシステム(DADS)の HTML スニペットを使う**(`vendor/dads/`)。色は DADS のトークンや、`chart-view.js` の PALETTE を使う。
 - **文言は日本語**。括弧は半角 `( )` に揃えている。
@@ -24,6 +24,7 @@ analysis.js   四象限(平均)・相関係数・回帰直線の計算(transform
 project.js    スナップショット(.miru.json)の判別・検査と既定値の補完・データの同梱(gzip+base64)・保存時のデータとの照合
 chart-view.js Chart.js の設定の組み立て(buildConfig)、画面描画、SVG 出力
 date-adapter.js  Chart.js の時間軸アダプタ(表示タイムゾーンを固定)
+sample-data.js  「サンプルデータで試す」の CSV(sample/monthly_wareki.csv と同じ文字列。テストで照合)
 app.js        画面の状態・イベント。readConfig() で画面の設定を集めて transform → chart-view に渡す
 ```
 
@@ -39,6 +40,10 @@ node tools/build-learn-images.js 07-   # 教材の図を Edge で作る(引数�
 
 ## 注意点
 
+- **読み込み欄と要約**: 読み込みが済むと `showLoaded(true)` で `#load-source`(選択欄)を隠し、`#load-bar`(要約)に替える。`#load-result`(データの設定)は `setDataSettings` で開閉する。新しいファイルでは閉じ、解析エラーとデータ 0 行では開く。再解析では開閉を変えない。
+- **再解析での引き継ぎ**: 読み込み設定を変える再解析(`loadDataNow(false)`)では、`captureKept` の控えを使う。元の列名が同じなら列名と、利用者が変えた型・書式(`c.edited`)を戻し、自動判定の型(`state.inferKey`)も同じならグラフの設定も `applyEntry` で戻す。違えば初期化して知らせる。
+- **元に戻す・やり直す**: `state.history` に、`captureEntry()`(`snapshot().chart` と、スナップショットに入らない `beforeHist` のコメント・`autoAgg`)の JSON を積む。積むのは `renderChart` の最後と、コメントの追加・移動・削除・入力。戻すのは `applyEntry` → `applyChart`。画面の設定を増やして `snapshot` / `applyChart` に足し忘れると、元に戻すでも抜ける。データの設定・列名・型を変える処理では、先に `flushRender()` と `resetHistory()` を呼ぶ。離脱の確認は `workKey()`(文字・コメント・絞り込み・期間・色)を `state.savedWork` と比べる。
+- **ズームの保持**: 描き直しのたびに Chart.js を作り直すので、`viewKey`(横軸の範囲に関わる設定)が同じなら `zoomScale` で範囲を戻す。横軸に影響する設定を増やしたら `viewKey` にも足す。
 - **SVG 保存**: `chart-view.js` の `exportSVG` は、canvas2svg のモックのコンテキストに画面と同じ設定で Chart.js を描かせている。canvas2svg に足りないところを `shimSvgContext` で補っている(`setLineDash` などの API、`clip()` でパスが空になる不具合、折れ線の `Path2D` を描画中だけ記録用のクラスに差し替える処理)。Chart.js や canvas2svg を更新したら、SVG の出力(折れ線・目盛・欠測区間の切れ目)を確かめる。
 - **左右の軸の種類・集計**: 右軸の種類は `cfg.chartTypeRight`。混合グラフ(データセットごとの `type`)で描いている。棒の軸は常に 0 から始める。集計は軸ごとで、左は `cfg.agg`、右は `cfg.aggRight`(省略時は左と同じ)。`transform.js` は系列ごとに `agg` を持ち、「件数」の軸は件数 1 系列にしてその軸の Y 列を捨てる(左右とも件数なら左に 1 つ)。時間・数値軸で集計なしと集計ありが混ざると `sharedX = false`。
 - **タイトル・注記・出典**: グラフの中に描くので PNG / SVG にも入る。注記・出典はプラグイン `vizFooter`(レイアウトボックス)で描いている。
@@ -52,7 +57,7 @@ node tools/build-learn-images.js 07-   # 教材の図を Edge で作る(引数�
 - **表示項目の色**: 自動の色は `colorIndex`(PALETTE の番号)。利用者の指定は `state.colors`(`{colorKey: "#rrggbb"}`)を `cfg.colors` で渡し、`transform.js` が系列に `colorKey` / `color` を付ける。キーは `VizTransform.colorKey`(Y 列 `y`・分割値 `g`・分割 × 複数 Y `s`・円グラフ `p`)。描く色は `seriesColor(s)`(指定 → 自動の順)で、`buildConfig` は描いた項目の一覧 `items` を返し、画面の「表示項目の色」はそれから作る。列名の変更ではキーの列名も付け替える。色を選ぶポップオーバーは body に置いた絶対配置なので、スクロール(設定欄の中も含む)で閉じる(閉じないと位置がずれ、ラベルの入力欄を押したつもりで「自動に戻す」を押してしまう)。
 - **Excel の読み込み**: `W.isWorkbook`(ZIP・OLE の署名か拡張子 .xlsx / .xlsm)なら、`W.open` で開いたブックを `state.file.book` に持ち(シートを替えても開き直さない)、`W.readSheet` の行の配列を `P.parseRows` に渡す。そこから先(列名の行・開始行・`rawHead`)は CSV と同じ `gridToTable`。シートは `state.loadOpt.sheet`(番号。既定は最初に表示されるシート)で、替えると新しいファイルと同じく設定を初期化する。セルの値は表示形式を付ける前の値。日付の表示形式のセルはタイムゾーンを持たない文字列(書式の細かさに合わせて `YYYY` / `YYYY-MM` / `YYYY-MM-DD` / `YYYY-MM-DD HH:mm:ss`、時刻だけは `HH:mm:ss`)にして、ほかの形式と同じ日時の推定に乗せる。経過時間(`[h]:mm`)は数値のまま。SheetJS はどんなバイト列も表として読んでしまうので、ZIP 以外は渡さない(OLE は .xls・パスワード付きとして断る)。
 - **CSV / TSV の行番号**: 列名の行・データの開始行(`headerRow` / `dataRow`)は、空行も数えた 1 始まりのレコード番号。空行は開始行で切り出した後に除く。列名の変更(`renameColumn`)は再解析せず、`state.cols` / `state.mat` などのキーをその場で付け替える。
-- サンプルは `sample/monthly_wareki.csv` と `sample/preamble_units.csv`(前置き・単位行つき)。実システムのログなど公開できないデータはコミットしない。
+- サンプルは `sample/monthly_wareki.csv`(変えたら `js/sample-data.js` も合わせる)と `sample/preamble_units.csv`(前置き・単位行つき)。実システムのログなど公開できないデータはコミットしない。
 
 ## 教材(learn/)
 

@@ -3,7 +3,7 @@
  */
 (function () {
   "use strict";
-  var D = window.VizDate, P = window.VizParser, S = window.VizSchema, T = window.VizTransform, V = window.VizChart, H = window.VizHistogram, W = window.VizWorkbook, A = window.VizAnalysis, J = window.VizProject;
+  var D = window.VizDate, P = window.VizParser, S = window.VizSchema, T = window.VizTransform, V = window.VizChart, H = window.VizHistogram, W = window.VizWorkbook, A = window.VizAnalysis, J = window.VizProject, SAMPLE = window.VizSample;
 
   var CHART_TYPES = [
     ["line", "折れ線"], ["area", "面"], ["bar", "棒"],
@@ -19,6 +19,7 @@
   var MAX_Y = 8;
   var LOADING_MIN_BYTES = 1048576; // これ以上のファイルは、解析の前に「読み込み中」を表示する
   var LOADING_MIN_BYTES_BOOK = 131072; // Excel のブックは圧縮されていて展開が重いので、基準を下げる
+  var HISTORY_MAX = 50; // 「元に戻す」で戻れる回数
   var RAW_HEAD_STEP = 20; // 「ファイルの先頭」の最小の表示行数と、1 回に増やす行数
 
   var state = {
@@ -54,6 +55,16 @@
     pendingProject: null,
     // 読み込み中のデータに当てるスナップショット {project, warnings}(loadDataNow が受け取って消す)
     applying: null,
+    good: false,         // 画面の設定が、いまの state.table に対応しているか(再解析で設定を引き継げるか)
+    kept: null,          // 再解析の前の設定(captureKept)。解析に失敗しても、次に成功するまで持つ
+    inferKey: "",        // 自動判定した列名と型。再解析で列が変わったかを見る
+    autoAgg: false,      // 集計の「合計」を自動で選んだまま(利用者が選んでいない)
+    // 元に戻す・やり直す。list は {key, by}(key は captureEntry の JSON、by は続けて入力している欄の id)
+    history: { list: [], pos: -1, restoring: false },
+    initialKey: null,    // 読み込んだ直後の設定(変えたかどうかを見る)
+    savedWork: null,     // 読み込んだとき・スナップショットを保存したときの workKey(離脱の確認)
+    zoomKey: null,       // いまの表示範囲を保ってよい設定(viewKey)
+    askCarry: null,      // 直前のファイルの設定。同じ列のファイルなら引き継ぎを提案する
   };
 
   /* ---------- DOM ヘルパー ---------- */
@@ -142,7 +153,7 @@
   var bannerSeq = 0;
 
   /**
-   * 通知バナーを出す。opts.actions = [{label, primary, onclick}] でボタンを並べる
+   * 通知バナーを出す。opts.actions = [{label, primary, keep, onclick}] でボタンを並べる(keep は押しても閉じない)
    * @returns {HTMLElement} バナー
    */
   function showBanner(type, heading, lines, opts) {
@@ -166,7 +177,7 @@
       banner.appendChild(el("div", { className: "dads-notification-banner__actions" }, opts.actions.map(function (a) {
         return el("button", {
           className: "dads-button", "data-type": a.primary ? "solid-fill" : "outline", "data-size": "md", type: "button",
-          text: a.label, onclick: function () { banner.remove(); a.onclick(); },
+          text: a.label, onclick: function () { if (!a.keep) banner.remove(); a.onclick(); },
         });
       })));
     }
@@ -175,6 +186,39 @@
   }
 
   function clearBanners() { $("banners").textContent = ""; }
+
+  /** 操作の結果を、押したボタンの近くに出す */
+  function setStatus(text, isError, id) {
+    var e = $(id || "chart-status");
+    e.textContent = text;
+    e.classList.toggle("app-status--error", !!isError);
+  }
+
+  /* ---------- 読み込み欄と要約の切り替え ---------- */
+
+  /** データがあれば、ファイルを選ぶ欄を要約に替える */
+  function showLoaded(on) {
+    $("load-source").hidden = on;
+    $("load-bar").hidden = !on;
+    document.body.classList.toggle("app-loaded", on);
+  }
+
+  function setDataSettings(open) {
+    $("load-result").hidden = !open;
+    var b = $("btn-data-settings");
+    b.setAttribute("aria-expanded", open ? "true" : "false");
+    b.textContent = open ? "データの設定を閉じる" : "データの設定を開く";
+    if (open && state.table) scrollRawHeadToStart();
+  }
+
+  /** 警告から直す場所へ案内するボタン(警告は残す) */
+  function fixAction() {
+    return { label: "データの設定で直す", keep: true, onclick: function () {
+      setDataSettings(true);
+      $("load-result").scrollIntoView({ block: "start" });
+      $("opt-format").focus({ preventScroll: true });
+    } };
+  }
 
   /* ---------- ファイル読み込み ---------- */
 
@@ -217,6 +261,7 @@
 
   /** データファイルを、読み込みの設定を既定に戻して開く */
   function openDataFile(file, buf) {
+    state.askCarry = state.good ? { project: snapshot(), name: state.file.name, changed: captureKey() !== state.initialKey } : null;
     state.file = { name: file.name, size: file.size, buf: buf, ref: file, isBook: W.isWorkbook(buf, file.name), book: null };
     state.loadOpt.format = "auto";
     state.loadOpt.encoding = "auto";
@@ -268,7 +313,12 @@
     state.colors = {};
     state.filters = [];
     closeColorPicker();
-    $("load-result").hidden = true;
+    state.good = false;
+    state.kept = null;
+    state.savedWork = null;
+    resetHistory();
+    setDataSettings(false);
+    showLoaded(false);
     $("viz-section").hidden = true;
   }
 
@@ -285,10 +335,14 @@
 
   /** デコード(Excel はブックを開いてシートを読む)→ 解析 → 型推論 → 値配列化 */
   function loadDataNow(isNewFile) {
+    if (isNewFile) state.kept = null;
+    else if (state.good) state.kept = captureKept();
     clearBanners();
     var file = state.file;
     var proj = state.applying;
     state.applying = null;
+    var carry = isNewFile && !proj ? state.askCarry : null;
+    state.askCarry = null;
     var projWarnings = proj ? proj.warnings.slice() : null;
     var dec, table;
     var opt = {
@@ -313,7 +367,11 @@
     } catch (err) {
       showBanner("error", "データを解析できませんでした", [String(err && err.message || err)].concat(
         file.isBook ? [] : ["「ファイル形式」「文字コード」の設定を変えて再度お試しください。"]));
-      $("load-result").hidden = !!(file.isBook && !file.book);
+      var closed = !!(file.isBook && !file.book); // 開けないブックには、直せる設定がない
+      showLoaded(!closed);
+      setDataSettings(!closed);
+      if (isNewFile) state.good = false;
+      renderStats(null);
       renderLoadOptions(dec ? dec.encoding : "utf-8", null);
       $("viz-section").hidden = true;
       return;
@@ -332,16 +390,32 @@
       if (table.errorCount > 5) lines.push("ほか " + (table.errorCount - 5) + " 件");
       showBanner("warning", table.warnOnly
         ? "列数が揃わない行が " + table.errorCount + " 行あります(値は取り込みました)"
-        : "解析できない行を " + table.errorCount + " 行スキップしました", lines);
+        : "解析できない行を " + table.errorCount + " 行スキップしました", lines, { actions: [fixAction()] });
     }
 
+    // 再解析で元の列が同じなら、画面で付けた列名・型・書式とグラフの設定を引き継ぐ
+    var kept = state.kept;
+    var sameSource = !!kept && JSON.stringify(kept.project.source.columns) === JSON.stringify(table.sourceColumns);
     if (proj) projectColumnNames(proj.project, table);
+    else if (sameSource) projectColumnNames(kept.project, table);
     state.defs = S.infer(table, parseOpt());
     state.cols = {};
     state.mat = {};
     state.defs.forEach(function (c) {
       state.cols[c.name] = c;
       state.mat[c.name] = S.materialize(table, c, parseOpt());
+    });
+    state.inferKey = JSON.stringify(state.defs.map(function (c) { return [table.sourceColumns[c.index], c.type]; }));
+    if (sameSource) kept.edited.forEach(function (e) {
+      var c = state.defs.filter(function (d) { return d.index === e.index; })[0];
+      if (!c || !table.rows.length) return;
+      c.type = e.type;
+      c.edited = true;
+      if (e.type === "datetime") {
+        c.dtFormat = e.dtFormat;
+        c.granularity = S.redetectGranularity(table, c, parseOpt());
+      }
+      rematerialize(c.name);
     });
     if (proj && table.rows.length) applyColumns(proj.project, projWarnings, proj.same);
     reportInvalid();
@@ -353,19 +427,70 @@
     renderRawHead();
     state.rawScrollPending = true;
     scrollRawHeadToStart();
-    renderStats();
+    renderStats(table);
     renderColumnTable();
     renderPreview();
-    $("load-result").hidden = false;
+    showLoaded(true);
 
-    if (!table.rows.length) { $("viz-section").hidden = true; return; }
+    if (!table.rows.length) {
+      state.good = false;
+      setDataSettings(true);
+      $("viz-section").hidden = true;
+      return;
+    }
+    if (isNewFile) setDataSettings(false);
     $("viz-section").hidden = false;
+    var restore = sameSource && kept.inferKey === state.inferKey;
     initSettings(isNewFile);
     if (proj) {
       applyChart(proj.project, projWarnings);
+      state.autoAgg = false;
       if (projWarnings.length) showBanner("warning", "スナップショットの一部を当てられませんでした", projWarnings);
+    } else if (restore) {
+      applyEntry(kept.entry);
+    } else if (kept && kept.changed) {
+      showBanner("info-1", "列が変わったため、グラフの設定を初期化しました", ["読み込みの設定を変える前と、列名または型が違います。"]);
+    }
+    state.good = true;
+    state.kept = null;
+    state.zoomKey = null;
+    resetHistory();
+    if (!restore) state.initialKey = state.savedWork = null; // 次の描画の後の設定を基準にする
+    if (carry) offerCarry(carry);
+    if (isNewFile && (document.activeElement === document.body || $("load-source").contains(document.activeElement))) {
+      $("h-viz").focus({ preventScroll: true }); // ファイルを選ぶ欄が隠れるので、次に使う場所へ移す
     }
     scheduleRender(0);
+  }
+
+  /** 再解析の前の状態。edited は利用者が型・書式を変えた列(自動判定の結果は引き継がない) */
+  function captureKept() {
+    var p = snapshot();
+    // 形式の変更は loadOpt.colNames を先に消すので、いまの列名から求める
+    p.load.colNames = state.table.columns.map(function (n, i) { return n !== state.table.sourceColumns[i] ? n : null; });
+    return {
+      project: p,
+      entry: captureEntry(),
+      inferKey: state.inferKey,
+      changed: state.initialKey !== null && captureKey() !== state.initialKey,
+      edited: state.defs.filter(function (c) { return c.edited; })
+        .map(function (c) { return { index: c.index, type: c.type, dtFormat: c.dtFormat }; }),
+    };
+  }
+
+  /** 直前のファイルと列名が同じなら、グラフの設定の引き継ぎを提案する(期間とコメントは引き継がない) */
+  function offerCarry(carry) {
+    var p = carry.project;
+    if (!carry.changed || JSON.stringify(p.source.columns) !== JSON.stringify(state.table.sourceColumns)) return;
+    var f = state.file;
+    p.chart.range = { from: null, to: null };
+    p.chart.annotations = [];
+    showBanner("info-1", "前のファイル「" + carry.name + "」と同じ列のデータです", [
+      "前のグラフの設定(種類・軸・絞り込み・色・タイトルなど)を使えます。期間とグラフ上のコメントは引き継ぎません。",
+      "タイトルや注記に書いた時期などは、使った後に確かめてください。",
+    ], { actions: [{ label: "前のグラフの設定を使う", onclick: function () {
+      if (state.file === f) startApply(p, [], f, false);
+    } }] });
   }
 
   function rematerialize(name) {
@@ -385,7 +510,7 @@
     var old = document.querySelector("[data-banner='invalid']");
     if (old) old.remove();
     if (lines.length) {
-      showBanner("warning", "解析できない値があります", lines);
+      showBanner("warning", "解析できない値があります", lines, { actions: [fixAction()] });
       $("banners").lastChild.setAttribute("data-banner", "invalid");
     }
   }
@@ -501,6 +626,8 @@
   }
 
   function refreshDatetimeColumns() {
+    flushRender();
+    resetHistory();
     state.defs.forEach(function (c) { if (c.type === "datetime") rematerialize(c.name); });
     reportInvalid();
     renderColumnTable();
@@ -514,19 +641,20 @@
     return (n / 1048576).toFixed(1) + " MB";
   }
 
-  function renderStats() {
-    var t = state.table;
+  /** 要約。解析できなかったとき(t が null)はファイル名だけ */
+  function renderStats(t) {
     var dl = $("load-stats");
     dl.textContent = "";
-    [
-      ["ファイル", state.file.name + "(" + fmtBytes(state.file.size) + ")"],
+    var items = [["ファイル", state.file.name + "(" + fmtBytes(state.file.size) + ")"]];
+    if (t) items.push(
       ["形式", P.FORMAT_LABEL[t.format] + (t.delimiter === "\t" && t.format === "csv" ? "(タブ区切り)" : "")],
       state.file.book
         ? ["シート", state.file.book.sheets[state.loadOpt.sheet].name]
         : ["文字コード", { "utf-8": "UTF-8", shift_jis: "Shift_JIS" }[state.encoding] || state.encoding],
       ["行数", t.rows.length.toLocaleString("ja-JP")],
-      ["列数", t.columns.length.toLocaleString("ja-JP")],
-    ].forEach(function (kv) {
+      ["列数", t.columns.length.toLocaleString("ja-JP")]
+    );
+    items.forEach(function (kv) {
       dl.appendChild(el("div", { className: "app-stats__item" }, [el("dt", { text: kv[0] }), el("dd", { text: kv[1] })]));
     });
   }
@@ -619,6 +747,8 @@
     name = P.uniqueHeaders(others.concat([custom ? name : t.sourceColumns[c.index]])).pop();
     state.loadOpt.colNames[c.index] = custom ? name : null;
     if (name === old) { renderColumnTable(); return; }
+    flushRender();
+    resetHistory();
 
     t.columns[c.index] = name;
     c.name = name;
@@ -674,6 +804,9 @@
   }
 
   function changeColumnType(c, type) {
+    flushRender();
+    resetHistory();
+    c.edited = true;
     c.type = type;
     if (type === "datetime") {
       var det = D.detectColumn(state.table.rows.map(function (r) { return r[c.index]; }), c.name, parseOpt());
@@ -690,6 +823,9 @@
   }
 
   function changeColumnFormat(c, fmt) {
+    flushRender();
+    resetHistory();
+    c.edited = true;
     c.dtFormat = fmt;
     c.granularity = S.redetectGranularity(state.table, c, parseOpt());
     rematerialize(c.name);
@@ -730,11 +866,29 @@
     return c.name + "(" + t + ")";
   }
 
+  // グラフの種類のアイコン(24 × 24)
+  var CHART_ICONS = {
+    line: '<path d="m3 17 6-7 4 4 8-9"/>',
+    area: '<path d="m3 15 6-6 4 4 8-8v15H3Z" fill="currentcolor" fill-opacity=".3"/>',
+    bar: '<path d="M5 20v-8M12 20V5M19 20v-11" stroke-width="4"/>',
+    stacked: '<path d="M7 20v-6M17 20v-9" stroke-width="5"/><path d="M7 13V8M17 10V4" stroke-width="5" stroke-opacity=".4"/>',
+    scatter: '<path d="M6 17h.01M10 11h.01M14 14h.01M18 6h.01M8 6h.01" stroke-width="4" stroke-linecap="round"/>',
+    histogram: '<path d="M3 20v-5h4.5V9H12V4h4.5v8H21v8Z" fill="currentcolor" fill-opacity=".3"/>',
+    pie: '<circle cx="12" cy="12" r="7" stroke-width="4" stroke-opacity=".4"/><path d="M12 5a7 7 0 0 1 7 7" stroke-width="4"/>',
+  };
+  function chartIcon(type) {
+    return '<svg class="app-chart-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentcolor" stroke-width="2">' + CHART_ICONS[type] + "</svg>";
+  }
+
   function initSettings(isNewFile) {
     // グラフ種類
     var ct = $("chart-types");
     if (!ct.childElementCount) {
-      CHART_TYPES.forEach(function (t, i) { ct.appendChild(makeRadio("chartType", t[0], t[1], i === 0)); });
+      CHART_TYPES.forEach(function (t, i) {
+        var r = makeRadio("chartType", t[0], t[1], i === 0);
+        r.querySelector(".dads-radio__label").insertAdjacentHTML("afterbegin", chartIcon(t[0]));
+        ct.appendChild(r);
+      });
       ct.addEventListener("change", onChartTypeChange);
     }
     if (isNewFile) {
@@ -768,7 +922,7 @@
 
     var aggOpts = Object.keys(T.AGG_LABEL).map(function (k) { return [k, T.AGG_LABEL[k]]; });
     mountSelect("agg", aggOpts, isNewFile ? "none" : $("agg") && $("agg").value || "none", { "aria-describedby": "agg-help" })
-      .addEventListener("change", onSettingsChange);
+      .addEventListener("change", function () { state.autoAgg = false; onSettingsChange(); });
     mountSelect("agg-right", aggOpts, isNewFile ? "none" : $("agg-right") && $("agg-right").value || "none", { "aria-describedby": "right-type-help agg-help" })
       .addEventListener("change", onSettingsChange);
 
@@ -897,7 +1051,8 @@
 
     // 同じ X の値が複数行にある(地域別の月次表など)なら既定の集計を「合計」に
     if (x && !keepOptions && !isHist() && (x.type === "datetime" || x.type === "number")) {
-      $("agg").value = $("agg-right").value = hasDuplicates(xm.values) ? "sum" : "none";
+      state.autoAgg = hasDuplicates(xm.values);
+      $("agg").value = $("agg-right").value = state.autoAgg ? "sum" : "none";
     }
 
     // 系列分割
@@ -937,11 +1092,13 @@
     if (!initial) onSettingsChange();
   }
 
-  function hasDuplicates(values) {
+  /** 同じ値が複数あるか。groups を渡すと、グループと値の組で比べる */
+  function hasDuplicates(values, groups) {
     var seen = new Set();
     for (var i = 0; i < values.length; i++) {
       var v = values[i];
       if (v === null) continue;
+      if (groups) v = groups[i] + "\u0000" + v;
       if (seen.has(v)) return true;
       seen.add(v);
     }
@@ -1335,6 +1492,25 @@
     renderTimer = setTimeout(renderChart, delay === undefined ? 120 : delay);
   }
 
+  /** 待っている描画があれば、いま済ませる(履歴に変更を残してから次の操作をするため) */
+  function flushRender() {
+    if (renderTimer !== null) { clearTimeout(renderTimer); renderChart(); }
+    clearTimeout(recordTimer);
+    recordHistory();
+  }
+
+  /** 描画し、設定を履歴に残す */
+  function renderChart() {
+    clearTimeout(renderTimer);
+    renderTimer = null;
+    if (!state.table || $("viz-section").hidden) return;
+    setStatus("");
+    drawChart();
+    syncZoomButton();
+    updateLabelsBadge();
+    recordHistory();
+  }
+
   function onSettingsChange() {
     updateFilterBadge();
     scheduleRender();
@@ -1362,12 +1538,12 @@
   }
 
   function setToolbarEnabled(on) {
-    ["btn-reset-zoom", "btn-png", "btn-svg", "btn-csv", "btn-note-mode"].forEach(function (id) { $(id).disabled = !on; });
+    ["btn-save", "btn-png", "btn-svg", "btn-csv", "btn-copy", "btn-note-mode"].forEach(function (id) { $(id).disabled = !on; });
+    if (!on) closeSaveMenu();
     $("btn-save-project").disabled = !state.table;
   }
 
-  function renderChart() {
-    if (!state.table || $("viz-section").hidden) return;
+  function drawChart() {
     var cfg = readConfig();
     syncDependentFields(cfg);
     renderDist(cfg);
@@ -1384,7 +1560,11 @@
 
     $("chart-empty").hidden = true;
     $("chart").hidden = false;
+    // 横軸が変わらない描き直し(色・タイトルなど)では、拡大した範囲を保つ
+    var view = viewKey(cfg);
+    var range = state.zoomKey === view && isZoomed() ? { min: state.chart.scales.x.min, max: state.chart.scales.x.max } : null;
     destroyChart();
+    cfg.onViewChange = syncZoomButton;
     var out;
     try {
       out = V.render($("chart"), res, cfg);
@@ -1394,10 +1574,11 @@
       return;
     }
     state.chart = out.chart;
+    state.zoomKey = view;
+    if (range) state.chart.zoomScale("x", range, "none");
     state.lastRes = res;
     state.lastCfg = cfg;
     setToolbarEnabled(true);
-    $("btn-reset-zoom").disabled = cfg.chartType === "pie";
     $("btn-note-mode").disabled = cfg.chartType === "pie";
     setNoteMode(state.noteMode && cfg.chartType !== "pie");
     renderNoteList();
@@ -1419,7 +1600,8 @@
     if (res.excludedX) notes.push("X 軸の値が空または解析できない " + res.excludedX.toLocaleString("ja-JP") + " 行は除外しています。");
     var ul = $("chart-notes");
     ul.textContent = "";
-    notes.forEach(function (n) { ul.appendChild(el("li", { text: n })); });
+    notes.forEach(function (n) { ul.appendChild(el("li", null, n === T.NOTE_AUTO_SUM ? [n, avgButton()] : [n])); });
+    renderHints(ul, cfg, res);
 
     renderSummary(res);
     renderAnalysis(out.analysis, res);
@@ -1427,6 +1609,167 @@
     $("x-title").placeholder = out.axisTitles.x || "";
     $("y-title").placeholder = out.axisTitles.y || "";
     $("y2-title").placeholder = out.axisTitles.y2 || "";
+  }
+
+  /* ---------- 自動の判断の説明と、1 回で直すボタン(グラフの画像には入れない) ---------- */
+
+  function hintButton(label, fn) {
+    return el("button", { className: "dads-button app-hint-button", "data-type": "text", "data-size": "xs", type: "button", text: label, onclick: function () {
+      fn();
+      onSettingsChange();
+      $("chart-notes").tabIndex = -1; // ボタンは描き直しで消えるので、フォーカスを近くに残す
+      $("chart-notes").focus({ preventScroll: true });
+    } });
+  }
+
+  function avgButton() {
+    return hintButton("平均にする", function () {
+      state.autoAgg = false;
+      ["agg", "agg-right"].forEach(function (id) { if ($(id).value === "sum" || $(id).value === "none") $(id).value = "avg"; });
+    });
+  }
+
+  function renderHints(ul, cfg, res) {
+    if (state.autoAgg && cfg.agg === "sum" && ["histogram", "scatter", "pie"].indexOf(cfg.chartType) < 0) {
+      var groups = cfg.split && state.mat[cfg.split] ? state.mat[cfg.split].values : null;
+      if (cfg.bucket !== "raw" || hasDuplicates(state.mat[cfg.x].values, groups)) {
+        ul.appendChild(el("li", null, ["「" + cfg.x + "」が同じ行が複数あるため、合計しています。", avgButton()]));
+      }
+    }
+    if (["line", "area", "bar"].indexOf(cfg.chartType) < 0 || cfg.usesRight) return;
+    var small = T.smallScaleYs(res.series);
+    if (!small.length) return;
+    ul.appendChild(el("li", null, [quoteList(small) + "は、ほかの列より値がとても小さく、変化を読み取りにくくなっています。", hintButton("右軸にする", function () {
+      small.forEach(function (n) { state.yRight.add(n); });
+      renderYList();
+    })]));
+  }
+
+  /* ---------- 表示範囲(ズーム) ---------- */
+
+  function isZoomed() {
+    var c = state.chart;
+    return !!(c && c.scales.x && c.isZoomedOrPanned && c.isZoomedOrPanned());
+  }
+
+  function syncZoomButton() { $("btn-reset-zoom").hidden = !isZoomed(); }
+
+  /** 横軸の範囲に関わる設定。同じなら、描き直しても表示範囲を保てる */
+  function viewKey(cfg) {
+    var h = cfg.histogram;
+    return JSON.stringify([cfg.chartType, cfg.x, cfg.bucket, cfg.from, cfg.to, cfg.rangeCol, cfg.filters, cfg.display.tz,
+      h && [h.rule, h.count, h.width, h.start]]);
+  }
+
+  /* ---------- 元に戻す・やり直す ---------- */
+
+  /** いまのグラフの設定。スナップショットに入らない、ヒストグラムにする前のコメントなども含める */
+  function captureEntry() {
+    return { chart: snapshot().chart, hidden: state.beforeHist ? state.beforeHist.annotations || [] : [], autoAgg: state.autoAgg };
+  }
+  function captureKey() { return JSON.stringify(captureEntry()); }
+
+  function applyEntry(e) {
+    applyChart({ chart: e.chart }, []);
+    if (state.beforeHist) state.beforeHist.annotations = e.hidden;
+    state.autoAgg = e.autoAgg;
+  }
+
+  function resetHistory() {
+    state.history = { list: [], pos: -1, restoring: false };
+    syncHistoryButtons();
+  }
+
+  function syncHistoryButtons() {
+    var h = state.history;
+    $("btn-undo").disabled = h.pos <= 0;
+    $("btn-redo").disabled = h.pos >= h.list.length - 1;
+  }
+
+  /** 設定が変わっていれば履歴に積む。同じ欄への続けての入力は 1 回分にまとめる(by は省略時、入力中の欄) */
+  function recordHistory(by) {
+    if (!state.good) return;
+    var h = state.history;
+    var key = captureKey();
+    if (state.initialKey === null) state.initialKey = key;
+    if (state.savedWork === null) state.savedWork = workKey();
+    var top = h.list[h.pos];
+    if (h.restoring) { // 戻した結果をそのまま今の位置に置く
+      h.restoring = false;
+      h.list[h.pos] = { key: key, by: null };
+    } else if (!top || top.key !== key) {
+      var a = document.activeElement;
+      by = by || (isTextField(a) ? a.id : null);
+      h.list.length = h.pos + 1;
+      if (top && by && top.by === by) h.pos--;
+      h.list[++h.pos] = { key: key, by: by || null };
+      h.list.length = h.pos + 1;
+      if (h.list.length > HISTORY_MAX + 1) { h.list.shift(); h.pos--; }
+    }
+    syncHistoryButtons();
+  }
+
+  var recordTimer = null;
+  function recordSoon() {
+    clearTimeout(recordTimer);
+    recordTimer = setTimeout(recordHistory, 300);
+  }
+
+  function isTextField(e) {
+    return !!e && (e.tagName === "TEXTAREA" || e.tagName === "INPUT" && ["checkbox", "radio", "button", "color", "file"].indexOf(e.type) < 0);
+  }
+
+  function moveHistory(step) {
+    if (!state.good) return;
+    flushRender();
+    var h = state.history;
+    if (h.pos + step < 0 || h.pos + step >= h.list.length) return;
+    closeColorPicker();
+    h.pos += step;
+    h.restoring = true;
+    applyEntry(JSON.parse(h.list[h.pos].key));
+    renderChart();
+    setStatus(step < 0 ? "元に戻しました" : "やり直しました");
+  }
+
+  /** 作り直すのに手間のかかる設定(タイトルなどの文字・コメント・絞り込み・色)。離脱の確認に使う */
+  function workKey() {
+    var c = snapshot().chart;
+    return JSON.stringify([c.labels, c.annotations, c.filters.filter(isFilterActive), c.range, c.colors, state.beforeHist && state.beforeHist.annotations]);
+  }
+
+  function hookHistory() {
+    $("btn-undo").addEventListener("click", function () { moveHistory(-1); });
+    $("btn-redo").addEventListener("click", function () { moveHistory(1); });
+    document.addEventListener("keydown", function (e) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing || isTextField(e.target) || $("save-dialog").open) return;
+      var k = e.key.toLowerCase();
+      if (k !== "z" && k !== "y" || !state.good) return;
+      e.preventDefault();
+      moveHistory(k === "y" || e.shiftKey ? 1 : -1);
+    });
+    // 欄を離れたら、次の入力は別の 1 回にする
+    document.addEventListener("focusout", function (e) {
+      if (!isTextField(e.target) || !state.good) return;
+      var by = e.target.id;
+      setTimeout(function () {
+        flushRender();
+        state.history.list.forEach(function (x) { if (x.by === by) x.by = null; });
+      }, 0);
+    });
+    window.addEventListener("beforeunload", function (e) {
+      if (!state.good || state.savedWork === null || workKey() === state.savedWork) return;
+      e.preventDefault();
+      e.returnValue = ""; // 古いブラウザ向け
+    });
+  }
+
+  function updateLabelsBadge() {
+    var b = $("labels-badge");
+    b.textContent = "";
+    if (LABEL_INPUTS.some(function (id) { return $(id).value.trim(); })) {
+      b.appendChild(el("span", { className: "dads-chip-label", "data-style": "filled-1", "data-color": "blue", text: "入力あり" }));
+    }
   }
 
   /** 右軸の種類・軸名の入力欄を、いまの設定で意味があるときだけ表示する */
@@ -1690,6 +2033,7 @@
     if (!state.dist || !state.table) return;
     var col = state.cols[state.dist.col];
     if (!col || col.type !== "number") { closeDist(); return; }
+    setStatus("", false, "dist-status");
     var cfg = distConfig(main || readConfig());
     if (state.distChart) { state.distChart.destroy(); state.distChart = null; }
     state.distRes = null;
@@ -1963,7 +2307,7 @@
       var ta = el("textarea", {
         id: inputId, className: "dads-input-text__input app-input-full app-textarea", rows: "2",
         "aria-label": "コメント " + (i + 1) + " の文字", placeholder: "コメントの文字を入力",
-        oninput: function () { n.text = ta.value; refreshNotes(); },
+        oninput: function () { n.text = ta.value; refreshNotes(); recordSoon(); },
       });
       ta.value = n.text;
       list.appendChild(el("li", { className: "app-note-item", dataset: { noteId: String(n.id) } }, [
@@ -1976,6 +2320,7 @@
             state.annotations = state.annotations.filter(function (m) { return m !== n; });
             renderNoteList();
             refreshNotes();
+            recordHistory();
           },
         }),
       ]));
@@ -1989,6 +2334,7 @@
     state.annotations.push(n);
     renderNoteList();
     refreshNotes();
+    recordHistory("note-text-" + n.id); // 続けて書く文字と合わせて 1 回分にする
     var ta = $("note-text-" + n.id);
     if (ta) ta.focus();
   }
@@ -2035,6 +2381,7 @@
     function end(e) {
       if (drag) {
         drag = null;
+        recordHistory();
         if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
         return;
       }
@@ -2048,7 +2395,7 @@
     canvas.addEventListener("pointercancel", end);
 
     $("btn-note-mode").addEventListener("click", function () { setNoteMode(!state.noteMode); });
-    $("note-clear").addEventListener("click", clearNotes);
+    $("note-clear").addEventListener("click", function () { clearNotes(); recordHistory(); });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && state.noteMode) { canvas.style.cursor = ""; setNoteMode(false); }
     });
@@ -2060,11 +2407,59 @@
     return (state.file ? state.file.name.replace(/\.[^.]+$/, "") : "chart") || "chart";
   }
 
-  function download(href, name) {
+  function download(href, name, statusId) {
     var a = el("a", { href: href, download: name });
     document.body.appendChild(a);
     a.click();
     a.remove();
+    setStatus("ダウンロードを開始しました: " + name, false, statusId);
+  }
+
+  /** グラフの画像をクリップボードに入れる(https・file など、ブラウザが許す配置だけ) */
+  function canCopyImage() {
+    return !!(window.isSecureContext && navigator.clipboard && navigator.clipboard.write && window.ClipboardItem);
+  }
+
+  function copyImage() {
+    if (!state.chart) return;
+    var canvas = state.chart.canvas;
+    // Safari は押した処理の中で write を呼ばないと拒むので、画像は Promise のまま渡す
+    var png = new Promise(function (ok, ng) {
+      canvas.toBlob(function (b) { if (b) ok(b); else ng(new Error("画像を作成できませんでした")); }, "image/png");
+    });
+    Promise.resolve().then(function () {
+      return navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    }).then(function () {
+      setStatus("画像をコピーしました");
+    }, function (err) {
+      console.error(err);
+      setStatus("画像をコピーできませんでした。グラフを右クリックしてコピーするか、「PNG保存」を使ってください。", true);
+    });
+  }
+
+  function openSaveMenu() {
+    $("save-menu").hidden = false;
+    $("btn-save").setAttribute("aria-expanded", "true");
+  }
+
+  function closeSaveMenu(focusBack) {
+    if ($("save-menu").hidden) return;
+    $("save-menu").hidden = true;
+    $("btn-save").setAttribute("aria-expanded", "false");
+    if (focusBack) $("btn-save").focus();
+  }
+
+  function hookSaveMenu() {
+    var area = $("save-area");
+    $("copy-item").hidden = !canCopyImage();
+    $("copy-hint").hidden = canCopyImage();
+    $("btn-save").addEventListener("click", function () { if ($("save-menu").hidden) openSaveMenu(); else closeSaveMenu(); });
+    [["btn-png", savePNG], ["btn-svg", saveSVG], ["btn-csv", saveCSV], ["btn-copy", copyImage]].forEach(function (b) {
+      $(b[0]).addEventListener("click", function () { closeSaveMenu(true); b[1](); });
+    });
+    document.addEventListener("pointerdown", function (e) { if (!area.contains(e.target)) closeSaveMenu(); });
+    area.addEventListener("focusout", function (e) { if (e.relatedTarget && !area.contains(e.relatedTarget)) closeSaveMenu(); });
+    area.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); closeSaveMenu(true); } });
   }
 
   function savePNG() {
@@ -2082,7 +2477,7 @@
       svg = V.exportSVG(state.lastRes, state.lastCfg, { width: c.width, height: c.height, xRange: xRange });
     } catch (err) {
       console.error(err);
-      showBanner("error", "SVG を作成できませんでした", [String(err && err.message || err)]);
+      setStatus("SVG を作成できませんでした: " + (err && err.message || err), true);
       return;
     }
     var blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + svg], { type: "image/svg+xml;charset=utf-8" });
@@ -2091,10 +2486,10 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
-  function downloadCSV(table, name) {
+  function downloadCSV(table, name, statusId) {
     var blob = new Blob(["\uFEFF" + T.toCSV(table)], { type: "text/csv;charset=utf-8" });
     var url = URL.createObjectURL(blob);
-    download(url, name);
+    download(url, name, statusId);
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
@@ -2109,12 +2504,12 @@
 
   function saveDistPNG() {
     if (!state.distChart) return;
-    download(state.distChart.toBase64Image("image/png", 1), distFileName("_distribution.png"));
+    download(state.distChart.toBase64Image("image/png", 1), distFileName("_distribution.png"), "dist-status");
   }
 
   function saveDistCSV() {
     if (!state.distRes) return;
-    downloadCSV(T.toTable(state.distRes, state.distCfg.display), distFileName("_frequency.csv"));
+    downloadCSV(T.toTable(state.distRes, state.distCfg.display), distFileName("_frequency.csv"), "dist-status");
   }
 
   /* ---------- スナップショット(.miru.json) ---------- */
@@ -2195,8 +2590,10 @@
   /** スナップショットを書き出す。withData ならデータファイルを圧縮して同梱する */
   function saveProject(withData) {
     if (!state.file || !state.table) return;
+    flushRender();
     var p = snapshot();
     var file = state.file;
+    var work = workKey();
     var big = withData && file.size >= LOADING_MIN_BYTES;
     if (big) showLoading("スナップショットを作成しています…(" + file.name + "、" + fmtBytes(file.size) + ")");
     Promise.all([J.sha256(file.buf), withData ? J.encodeData(file.buf) : null]).then(function (r) {
@@ -2205,10 +2602,11 @@
       var blob = new Blob([J.serialize(p)], { type: "application/json" });
       var url = URL.createObjectURL(blob);
       download(url, baseName() + J.EXT);
+      if (state.file === file) state.savedWork = work;
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     }).catch(function (err) {
       console.error(err);
-      showBanner("error", "スナップショットを作成できませんでした", [String(err && err.message || err)]);
+      setStatus("スナップショットを作成できませんでした: " + (err && err.message || err), true);
     }).then(function () { if (big) hideLoading(); });
   }
 
@@ -2375,8 +2773,10 @@
         c.dtFormat = fmt;
         c.granularity = S.redetectGranularity(t, c, parseOpt());
       }
+      c.edited = true;
       rematerialize(c.name);
       if (!same && (state.mat[c.name].invalid || 0) > (prev.mat.invalid || 0)) {
+        c.edited = false;
         c.type = prev.type;
         c.dtFormat = prev.dtFormat;
         c.granularity = prev.granularity;
@@ -2489,14 +2889,52 @@
 
   /* ---------- 初期化 ---------- */
 
+  /** データの要約(ファイルのドロップも受ける)と、ドロップ欄の外に落としたときの対策 */
+  function hookLoadBar() {
+    $("btn-sample").addEventListener("click", function () {
+      $("file-upload").addFiles([new File([SAMPLE.text], SAMPLE.name, { type: "text/csv" })]);
+    });
+    $("btn-data-settings").addEventListener("click", function () { setDataSettings($("load-result").hidden); });
+    $("btn-other-file").addEventListener("click", pickDataFile);
+    $("btn-other-project").addEventListener("click", function () { $("project-input").click(); });
+
+    function hasFiles(e) { return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, "Files") >= 0; }
+    var bar = $("load-bar");
+    bar.addEventListener("dragover", function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      bar.classList.add("app-load-bar--over");
+    });
+    bar.addEventListener("dragleave", function (e) { if (!bar.contains(e.relatedTarget)) bar.classList.remove("app-load-bar--over"); });
+    bar.addEventListener("drop", function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      bar.classList.remove("app-load-bar--over");
+      $("file-upload").addFiles(Array.from(e.dataTransfer.files));
+    });
+    // 欄の外に落とすと、ブラウザがそのファイルを開いて作業が消えるので止める
+    ["dragover", "drop"].forEach(function (type) {
+      document.addEventListener(type, function (e) {
+        if (e.defaultPrevented || !hasFiles(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "none";
+      });
+    });
+  }
+
   function init() {
     hookFileUpload();
     $("file-upload").addEventListener("viz-files-change", onFilesChange);
-    $("btn-reset-zoom").addEventListener("click", function () { if (state.chart && state.chart.resetZoom) state.chart.resetZoom(); });
-    $("btn-png").addEventListener("click", savePNG);
+    $("btn-reset-zoom").addEventListener("click", function () {
+      if (state.chart && state.chart.resetZoom) state.chart.resetZoom("none");
+      syncZoomButton();
+      $("btn-save").focus({ preventScroll: true }); // 押したボタンは隠れる
+    });
+    hookSaveMenu();
+    hookHistory();
+    hookLoadBar();
     hookNoteEvents();
-    $("btn-svg").addEventListener("click", saveSVG);
-    $("btn-csv").addEventListener("click", saveCSV);
     $("btn-save-project").addEventListener("click", openSaveDialog);
     $("save-dialog").addEventListener("close", function () {
       if ($("save-dialog").returnValue !== "save") return;

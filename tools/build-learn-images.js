@@ -105,10 +105,13 @@ function inPage(jobs) {
   async function run({ spec, text }) {
     blob = null;
     document.getElementById("chart-meta").textContent = ""; // 前の図の表示と見分ける
-    document.getElementById("file-upload").addFiles([new File([text], spec.snapshot || spec.csv)]);
+    const upload = document.getElementById("file-upload");
+    upload.files.slice().forEach((f) => upload.removeFile(f.id)); // 前の図の設定を引き継ぐ提案を出さない
+    upload.addFiles([new File([text], spec.snapshot || spec.csv)]);
     const meta = () => document.getElementById("chart-meta").textContent;
     await until(() => meta().startsWith("対象"), "グラフの表示"); // 読み込み中は別の文字が入る
     await wait(300);
+    if (document.getElementById("load-result").hidden) document.getElementById("btn-data-settings").click();
     document.querySelectorAll("details").forEach((d) => { d.open = true; });
     for (const [sel, value] of spec.steps) {
       const e = document.querySelector(sel);

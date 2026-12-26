@@ -764,7 +764,7 @@
             enabled: anyLine && !isCat && res.pointCount > 4000,
             algorithm: "min-max",
           },
-          zoom: zoomOptions(),
+          zoom: zoomOptions(o.onViewChange),
         }),
       },
       // コメントを分析の線より上に描くため、vizNotes を後に置く
@@ -782,11 +782,13 @@
     return fmtNum(b.lo) + " 以上 " + fmtNum(b.hi) + " 未満";
   }
 
-  /** ズーム(グラフの種類によらず共通) */
-  function zoomOptions() {
+  /** ズーム(グラフの種類によらず共通)。onViewChange は表示範囲が変わったときに呼ぶ(省略可) */
+  function zoomOptions(onViewChange) {
+    function changed() { if (onViewChange) onViewChange(); }
     return {
-      pan: { enabled: true, mode: "x" },
+      pan: { enabled: true, mode: "x", onPan: changed },
       zoom: {
+        onZoom: changed,
         wheel: { enabled: true, modifierKey: "ctrl" },
         pinch: { enabled: true },
         drag: { enabled: true, modifierKey: "shift", backgroundColor: "rgba(52,96,251,0.12)", borderColor: "#3460fb", borderWidth: 1 },
@@ -924,7 +926,7 @@
           vizNotes: { items: (o.annotations || []).map(function (n) {
             return Object.assign({}, n, { axis: n.axis === "y2" && h.cumulative ? "y2" : "y" });
           }) },
-          zoom: zoomOptions(),
+          zoom: zoomOptions(o.onViewChange),
         }),
       },
       plugins: [bgPlugin, footerPlugin, analysisPlugin, notesPlugin],

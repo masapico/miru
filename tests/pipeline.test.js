@@ -534,3 +534,19 @@ test("constructor などの名前の列・値も普通に扱う", () => {
   assert.equal(sumAll(r), 7);
   assert.ok(r.series.every((s) => Number.isInteger(s.colorIndex)));
 });
+
+test("値の大きさが 20 倍以上違う列を見つける(分割した系列は列ごとにまとめる)", () => {
+  const s = (yName, min, max, axis) => ({ yName, axis: axis || "y", summary: { min, max } });
+  assert.deepEqual(T.smallScaleYs([s("件数", 100, 1000), s("日数", 5, 50)]), ["日数"]);
+  assert.deepEqual(T.smallScaleYs([s("件数", 100, 1000), s("日数", 5, 51)]), []);
+  assert.deepEqual(T.smallScaleYs([s("損益", -1000, 2), s("率", -1, 1)]), ["率"]); // 絶対値で比べる
+  assert.deepEqual(T.smallScaleYs([s("件数", 1, 2), s("件数", 1, 1000)]), []); // 同じ列の系列どうし
+  assert.deepEqual(T.smallScaleYs([s("件数", 1, 1000), s("日数", 1, 2, "y2")]), []); // 右軸は対象外
+  assert.deepEqual(T.smallScaleYs([s("件数", 1, 1000), s("空", null, null), s("零", 0, 0)]), []);
+});
+
+test("画面から開くサンプルは sample/monthly_wareki.csv と同じ", () => {
+  const sample = require("../js/sample-data.js");
+  const file = fs.readFileSync(path.join(__dirname, "..", "sample", sample.name), "utf8");
+  assert.equal(sample.text, file.replace(/\r\n/g, "\n"));
+});

@@ -51,6 +51,26 @@
     return kind + "\u0000" + a + "\u0000" + (b === null || b === undefined ? "#count" : b);
   }
 
+  // カテゴリ軸で集計なしのとき、自動で合計にしたことの注意書き(画面ではこれに「平均にする」を添える)
+  var NOTE_AUTO_SUM = "同じ X の値を持つ行が複数あるため、合計して表示しています(「集計」で変更できます)。";
+  var SMALL_SCALE_RATIO = 20;
+
+  /**
+   * 左軸に描いた列のうち、最大の絶対値がいちばん大きい列の 1/20 以下で、変化を読み取りにくいもの。
+   * 系列の分割で分けた系列は、列ごとにまとめて比べる
+   * @returns {string[]} Y 列の名前
+   */
+  function smallScaleYs(series) {
+    var max = {}, names = [];
+    series.forEach(function (s) {
+      if (s.axis !== "y" || !s.yName || !s.summary) return;
+      if (names.indexOf(s.yName) < 0) { names.push(s.yName); max[s.yName] = 0; }
+      max[s.yName] = Math.max(max[s.yName], Math.abs(s.summary.min || 0), Math.abs(s.summary.max || 0));
+    });
+    var top = names.reduce(function (m, n) { return Math.max(m, max[n]); }, 0);
+    return names.filter(function (n) { return max[n] > 0 && max[n] * SMALL_SCALE_RATIO <= top; });
+  }
+
   /**
    * @param ctx  {cols: {name: colDef}, mat: {name: materialized}, rowCount}
    * @param cfg  {chartType, chartTypeRight, x, ys:[{name, right, color}], split, agg, aggRight, bucket, from, to,
@@ -196,7 +216,7 @@
       }
       if (dup) {
         series.forEach(function (s) { if (s.agg === "none") s.agg = "sum"; });
-        notes.push("同じ X の値を持つ行が複数あるため、合計して表示しています(「集計」で変更できます)。");
+        notes.push(NOTE_AUTO_SUM);
       }
     }
     function axisAgg(axis) {
@@ -656,6 +676,8 @@
     MAX_SERIES: MAX_SERIES,
     AGG_LABEL: AGG_LABEL,
     EMPTY_LABEL: EMPTY_LABEL,
+    NOTE_AUTO_SUM: NOTE_AUTO_SUM,
+    smallScaleYs: smallScaleYs,
     build: build,
     compileFilters: compileFilters,
     colorKey: colorKey,
