@@ -73,10 +73,11 @@
 
   /**
    * @param ctx  {cols: {name: colDef}, mat: {name: materialized}, rowCount}
-   * @param cfg  {chartType, chartTypeRight, x, ys:[{name, right, color}], split, agg, aggRight, bucket, from, to,
+   * @param cfg  {chartType, chartTypeRight, x, ys:[{name, right, color}], split, size, agg, aggRight, bucket, from, to,
    *              filters:[{col, kind:"values", values:[]} | {col, kind:"range", min, max}],
    *              display:{tz, calendar, fyStart}, dataTz: 日時の読み込みに使ったタイムゾーン(省略時は display.tz),
    *              colors:{colorKey: "#rrggbb"},
+   *              size: 散布図の点の大きさにする数値列(省略可),
    *              rangeCol: 期間(from / to)を当てる列(省略時は x),
    *              histogram:{rule, count, width, start, yMode:"count"|"percent", cumulative}}
    */
@@ -239,6 +240,7 @@
       sharedX: false,
       labels: null,
       keys: null,
+      size: null, // 点の大きさ {name, max, invalid}(散布図で使うときだけ)
       series: [],
     };
 
@@ -246,6 +248,17 @@
     var rawSeries = xKind === "time" || xKind === "linear"
       ? series.filter(function (s) { return s.agg === "none"; }) : [];
     var aggSeries = series.filter(function (s) { return rawSeries.indexOf(s) < 0; });
+
+    // 散布図の点の大きさ。行ごとの点を描くときだけ使える
+    var sizeValues = null;
+    var sizeCol = isScatter && cfg.size ? ctx.cols[cfg.size] : null;
+    if (sizeCol && sizeCol.type === "number" && ctx.mat[cfg.size]) {
+      if (rawSeries.length) sizeValues = ctx.mat[cfg.size].values;
+      else notes.push("この X 軸の列では同じ値の行を 1 つの点にまとめるため、点の大きさは変えていません。大きさを変えるには、X 軸に数値か日時の列を選んでください。");
+    }
+    function point(i, y) {
+      return sizeValues ? { x: xv[i], y: y, size: sizeValues[i] } : { x: xv[i], y: y };
+    }
 
     /* --- 集計なし(時間軸・数値軸) --- */
     if (rawSeries.length) {
@@ -261,7 +274,7 @@
       if (!groupOf) {
         out.sharedX = true;
         rawSeries.forEach(function (s) {
-          s.data = sorted.map(function (i) { return { x: xv[i], y: s.values[i] }; });
+          s.data = sorted.map(function (i) { return point(i, s.values[i]); });
         });
       } else {
         rawSeries.forEach(function (s) { s.data = []; });
@@ -271,9 +284,15 @@
           ss.forEach(function (s) {
             if (rawSeries.indexOf(s) < 0) return;
             var y = s.values[i];
-            if (y !== null && y !== undefined) s.data.push({ x: xv[i], y: y });
+            if (y !== null && y !== undefined) s.data.push(point(i, y));
           });
         });
+      }
+      if (sizeValues) {
+        out.size = sizeInfo(cfg.size, rawSeries);
+        if (out.size.invalid) {
+          notes.push("「" + cfg.size + "」が空または負の " + out.size.invalid.toLocaleString("ja-JP") + " 点は、大きさを表せないため、小さい白抜きの点で表示しています。");
+        }
       }
       if (!aggSeries.length) {
         finish(out, series);
@@ -336,6 +355,22 @@
     }
     finish(out, series);
     return out;
+  }
+
+  /** 点の大きさにできる値か(面積で表すので 0 以上だけ) */
+  function isValidSize(v) { return typeof v === "number" && isFinite(v) && v >= 0; }
+
+  /** 描く点(Y が空でない点)の大きさの最大値と、大きさにできない値の点の数 */
+  function sizeInfo(name, series) {
+    var max = 0, invalid = 0;
+    series.forEach(function (s) {
+      s.data.forEach(function (p) {
+        if (p.y === null || p.y === undefined || isNaN(p.y)) return;
+        if (!isValidSize(p.size)) invalid++;
+        else if (p.size > max) max = p.size;
+      });
+    });
+    return { name: name, max: max, invalid: invalid };
   }
 
   /**
@@ -610,7 +645,12 @@
   /** 表示中のデータを表形式に(CSV 出力用) */
   function toTable(res, display) {
     if (res.histogram) return histogramTable(res);
-    var header = [res.xName].concat(res.series.map(function (s) { return s.label; }));
+    var header = [res.xName];
+    res.series.forEach(function (s) {
+      header.push(s.label);
+      if (res.size) header.push(s.label + " - 点の大きさ(" + res.size.name + ")");
+    });
+    var per = res.size ? 2 : 1; // 1 系列あたりの列数
     var rows = [];
     function fmtX(k) {
       if (res.xKind === "time") return VizDate.toISO(k, display.tz);
@@ -630,8 +670,9 @@
           nth.set(p.x, n + 1);
           var rs = map.get(p.x);
           if (!rs) { rs = []; map.set(p.x, rs); }
-          if (!rs[n]) rs[n] = new Array(res.series.length).fill(null);
-          rs[n][si] = p.y;
+          if (!rs[n]) rs[n] = new Array(res.series.length * per).fill(null);
+          rs[n][si * per] = p.y;
+          if (res.size) rs[n][si * per + 1] = p.size;
         });
       });
       Array.from(map.keys()).sort(function (a, b) { return a - b; }).forEach(function (k) {
@@ -680,6 +721,7 @@
     smallScaleYs: smallScaleYs,
     build: build,
     compileFilters: compileFilters,
+    isValidSize: isValidSize,
     colorKey: colorKey,
     toTable: toTable,
     toCSV: toCSV,

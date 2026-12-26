@@ -765,7 +765,7 @@
     if (state.beforeHist && state.beforeHist.split === old) state.beforeHist.split = name;
     if (state.dist && state.dist.col === old) state.dist.col = name;
     // 選択中の列は、選択肢の値を新しい列名に書き換えて選択を保つ
-    ["x-col", "split-col", "filter-add-col", "dist-col"].forEach(function (id) {
+    ["x-col", "split-col", "size-col", "filter-add-col", "dist-col"].forEach(function (id) {
       var sel = $(id);
       if (sel && sel.value === old) sel.options[sel.selectedIndex].value = name;
     });
@@ -896,6 +896,7 @@
       state.prevType = "line";
       state.beforeHist = null;
       state.rangeCol = null;
+      if ($("size-col")) $("size-col").value = "";
       closeDist();
     }
     if (!$("hist-rule")) {
@@ -1061,6 +1062,10 @@
     mountSelect("split-col", [["", "分割しない"]].concat(splitCands.map(function (c) {
       return [c.name, c.name + "(" + (state.mat[c.name].stats.distinct || 0) + " 種類)"];
     })), prevSplit, { "aria-describedby": "split-help" }).addEventListener("change", onSettingsChange);
+
+    // 散布図の点の大きさ
+    mountSelect("size-col", [["", "変えない"]].concat(colsOfType(["number"]).map(function (c) { return [c.name, c.name]; })),
+      $("size-col") ? $("size-col").value : "", { "aria-describedby": "size-help" }).addEventListener("change", onSettingsChange);
 
     // 時間の単位
     var bf = $("bucket-field");
@@ -1394,6 +1399,7 @@
       x: x,
       ys: ys,
       split: $("split-col").value || null,
+      size: chartType === "scatter" ? $("size-col").value || null : null,
       agg: agg,
       bucket: $("bucket").value,
       from: from,
@@ -1777,6 +1783,7 @@
     var pie = cfg.chartType === "pie";
     var hist = cfg.chartType === "histogram";
     $("right-type-field").hidden = !cfg.chartTypeRight;
+    $("size-field").hidden = cfg.chartType !== "scatter";
     $("agg-label").textContent = cfg.chartTypeRight ? "集計(左軸)" : "集計";
     $("axis-title-fields").hidden = pie;
     $("y2-title-field").hidden = pie || (hist ? !cfg.histogram.cumulative : !cfg.usesRight);
@@ -1841,6 +1848,7 @@
     if (cfg.chartTypeRight) s += "(右軸は" + label(RIGHT_TYPES, cfg.chartTypeRight) + ")";
     s += aggText(res).replace(/・/g, "、").replace(/^、/, "。集計: ");
     s += "。横軸: " + res.xName + "。";
+    if (res.size) s += "点の大きさ: " + res.size.name + "。";
     s += res.series.map(function (x) {
       return x.label + "(最小 " + V.fmtNum(x.summary.min) + "、最大 " + V.fmtNum(x.summary.max) + "、平均 " + V.fmtNum(x.summary.avg) + ")";
     }).join("、");
@@ -2554,6 +2562,7 @@
         aggRight: $("agg-right").value,
         bucket: $("bucket").value,
         split: $("split-col").value || null,
+        size: $("size-col").value || null,
         range: periodCol() ? { from: rangeValue("range-from"), to: rangeValue("range-to") } : { from: null, to: null },
         filters: state.filters.map(function (f) {
           return { col: f.col, kind: f.kind, values: f.values && f.values.slice(), min: f.min, max: f.max };
@@ -2858,6 +2867,12 @@
     var split = c.split || "";
     if (hasOption($("split-col"), split)) $("split-col").value = split;
     else warnings.push("系列の分割の列「" + split + "」がない(またはカテゴリでない)ため、分割しないことにしました。");
+    var size = c.size || "";
+    if (hasOption($("size-col"), size)) $("size-col").value = size;
+    else {
+      $("size-col").value = "";
+      warnings.push("点の大きさの列「" + size + "」がない(または数値でない)ため、大きさを変えないことにしました。");
+    }
 
     var tz = $("display-tz").value;
     var pc = periodCol();

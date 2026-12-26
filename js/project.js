@@ -131,6 +131,7 @@
       aggRight: oneOf(c.aggRight, AGGS, "none"),
       bucket: str(c.bucket, "raw"),
       split: strOrNull(c.split),
+      size: strOrNull(c.size),
       range: { from: num(range.from, null), to: num(range.to, null) },
       filters: (Array.isArray(c.filters) ? c.filters : []).filter(function (f) {
         return isObj(f) && typeof f.col === "string" && (f.kind === "values" || f.kind === "range");

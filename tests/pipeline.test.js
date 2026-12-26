@@ -544,3 +544,50 @@ test("値の大きさが 20 倍以上違う列を見つける(分割した系列
   assert.deepEqual(T.smallScaleYs([s("件数", 1, 1000), s("日数", 1, 2, "y2")]), []); // 右軸は対象外
   assert.deepEqual(T.smallScaleYs([s("件数", 1, 1000), s("空", null, null), s("零", 0, 0)]), []);
 });
+
+test("散布図の点の大きさ", () => {
+  const A = require("../js/analysis.js");
+  const csv = "x,y,z,w,g\n3,30,7,100,A\n1,10,5,25,B\n2,20,,-4,A\n4,,9,999,B\n5,50,1,,A\n6,55,2,0,B\n";
+  const { ctx } = load(csv, "t.csv");
+  const base = { chartType: "scatter", x: "x", ys: [{ name: "y" }], agg: "none", display };
+  const build = (o) => T.build(ctx, Object.assign({}, base, o));
+  const sizes = (s) => s.data.map((p) => [p.x, p.size]);
+
+  // 点は X の昇順。最大値・件数は Y が空の点(w = 999)を含めない
+  const r = build({ size: "w" });
+  assert.deepEqual(sizes(r.series[0]), [[1, 25], [2, -4], [3, 100], [4, 999], [5, null], [6, 0]]);
+  assert.deepEqual(r.size, { name: "w", max: 100, invalid: 2 });
+  assert.ok(r.notes.some((n) => n.includes("「w」が空または負の 2 点")));
+
+  const sp = build({ size: "w", split: "g" });
+  assert.deepEqual(Object.fromEntries(sp.series.map((s) => [s.label, sizes(s)])), {
+    A: [[2, -4], [3, 100], [5, null]], B: [[1, 25], [6, 0]],
+  });
+  assert.deepEqual(sp.size, { name: "w", max: 100, invalid: 2 });
+
+  const multi = build({ size: "w", ys: [{ name: "y" }, { name: "z" }] });
+  assert.deepEqual(sizes(multi.series[1]), sizes(multi.series[0]));
+  assert.equal(multi.size.max, 999); // z は x = 4 にも値がある
+
+  assert.equal(build({ size: "w", filters: [{ col: "x", kind: "range", min: null, max: 1 }] }).size.max, 25);
+
+  // 指定なし・ほかの種類・数値でない列・行をまとめる X では使わない
+  const plain = build({});
+  assert.equal(plain.size, null);
+  assert.deepEqual(plain.series[0].data[0], { x: 1, y: 10 });
+  assert.equal(build({ size: "w", chartType: "line" }).size, null);
+  assert.equal(build({ size: "g" }).size, null);
+  const cat = build({ size: "w", x: "g" });
+  assert.equal(cat.size, null);
+  assert.ok(cat.notes.some((n) => n.includes("点の大きさは変えていません")));
+
+  // 点を除かないので、相関係数は変わらない
+  const opt = { chartType: "scatter", correlation: true };
+  assert.equal(A.analyze(r, opt).series[0].r, A.analyze(plain, opt).series[0].r);
+
+  const t = T.toTable(sp, display);
+  assert.deepEqual(t.header, ["x"].concat(...sp.series.map((s) => [s.label, s.label + " - 点の大きさ(w)"])));
+  const a = 1 + 2 * sp.series.findIndex((s) => s.label === "A");
+  assert.deepEqual(t.rows[2].slice(a, a + 2), [30, 100]);
+  assert.deepEqual(T.toTable(plain, display).header, ["x", "y"]);
+});

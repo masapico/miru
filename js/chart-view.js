@@ -130,6 +130,127 @@
     defaults: { position: "bottom", weight: 3000, fullSize: true, texts: [] },
   };
 
+  /* ---------- 点の大きさ(散布図) ---------- */
+
+  var SIZE_MAX_R = 18, SIZE_MIN_R = 2;
+  var SIZE_LEGEND = { font: 12, padY: 4, gap: 6, itemGap: 16 };
+
+  /** 点の半径。面積が値に比例する。大きさにできない値(空・負)は最小 */
+  function sizeRadius(v, max) {
+    if (!window.VizTransform.isValidSize(v) || !(max > 0)) return SIZE_MIN_R;
+    return Math.max(SIZE_MIN_R, SIZE_MAX_R * Math.sqrt(v / max));
+  }
+
+  /** v 以下で最大の、きりのよい値(1・2・5 × 10^k) */
+  function niceFloor(v) {
+    var e = Math.floor(Math.log10(v));
+    var m = v / Math.pow(10, e);
+    var d = m >= 5 ? 5 : m >= 2 ? 2 : 1;
+    return Number(d + "e" + e);
+  }
+
+  /** 凡例に出す見本の値(小さい順、最大 3 つ) */
+  function sizeSamples(max) {
+    if (!(max > 0)) return [];
+    var top = niceFloor(max);
+    return [niceFloor(top / 10), niceFloor(top / 3), top].filter(function (v, i, a) { return v > 0 && a.indexOf(v) === i; });
+  }
+
+  /** 大きさの見本。凡例と描画領域の間に 1 行で置く(グラフが狭いときは小さい見本から省く) */
+  function SizeLegendBox(chart) {
+    this.chart = chart;
+    this.ctx = chart.ctx;
+    this.options = {};
+    this.items = [];
+    this.height = this.width = 0;
+  }
+  SizeLegendBox.prototype.isHorizontal = function () { return true; };
+  SizeLegendBox.prototype._font = function () { return SIZE_LEGEND.font + "px " + Chart.defaults.font.family; };
+  SizeLegendBox.prototype.update = function (maxWidth) {
+    var o = this.options, ctx = this.ctx, L = SIZE_LEGEND;
+    this.width = maxWidth;
+    this.items = [];
+    this.height = 0;
+    if (!(o.max > 0)) return;
+    ctx.save();
+    ctx.font = this._font();
+    this.title = "点の大きさ: " + o.name;
+    var titleW = ctx.measureText(this.title).width;
+    var items = sizeSamples(o.max).map(function (v) {
+      var r = sizeRadius(v, o.max), text = fmtNum(v);
+      return { r: r, text: text, w: L.itemGap + r * 2 + L.gap + ctx.measureText(text).width };
+    });
+    ctx.restore();
+    function total() { return items.reduce(function (a, it) { return a + it.w; }, titleW); }
+    while (items.length > 1 && total() > maxWidth) items.shift();
+    this.items = items;
+    this.total = total();
+    this.height = Math.ceil(items[items.length - 1].r * 2) + L.padY * 2;
+  };
+  SizeLegendBox.prototype.draw = function () {
+    if (!this.items.length) return;
+    var ctx = this.ctx, L = SIZE_LEGEND;
+    var x = this.left + Math.max(0, (this.width - this.total) / 2);
+    var y = this.top + this.height / 2;
+    ctx.save();
+    ctx.font = this._font();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 1;
+    ctx.fillStyle = TEXT;
+    ctx.fillText(this.title, x, y);
+    x += this.total - this.items.reduce(function (a, it) { return a + it.w; }, 0);
+    this.items.forEach(function (it) {
+      ctx.beginPath();
+      ctx.arc(x + L.itemGap + it.r, y, it.r, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.fillStyle = GRID;
+      ctx.fill();
+      ctx.strokeStyle = MUTED;
+      ctx.stroke();
+      ctx.fillStyle = TEXT;
+      ctx.fillText(it.text, x + L.itemGap + it.r * 2 + L.gap, y);
+      x += it.w;
+    });
+    ctx.restore();
+  };
+
+  var sizeLegendPlugin = {
+    id: "vizSizeLegend",
+    start: function (chart, args, opts) {
+      var box = new SizeLegendBox(chart);
+      box.options = opts;
+      Chart.layouts.configure(chart, box, opts);
+      Chart.layouts.addBox(chart, box);
+      chart.$vizSizeLegend = box;
+    },
+    stop: function (chart) {
+      if (chart.$vizSizeLegend) Chart.layouts.removeBox(chart, chart.$vizSizeLegend);
+      delete chart.$vizSizeLegend;
+    },
+    beforeUpdate: function (chart, args, opts) {
+      var box = chart.$vizSizeLegend;
+      if (!box) return;
+      Chart.layouts.configure(chart, box, opts);
+      box.options = opts;
+    },
+    // 凡例(1000)より内側に置く
+    defaults: { position: "top", weight: 900, fullSize: true, name: "", max: 0 },
+  };
+
+  /** 散布図のデータセットに、点ごとの大きさと色を付ける(重なりが見えるよう塗りは半透明、大きさにできない点は白抜き) */
+  function applyPointSize(ds, s, size, c) {
+    var fill = alpha(c, 0.55);
+    function valueOf(ctx) { var p = s.data[ctx.dataIndex]; return p ? p.size : null; }
+    Object.assign(ds, {
+      pointRadius: function (ctx) { return sizeRadius(valueOf(ctx), size.max); },
+      pointHoverRadius: function (ctx) { return sizeRadius(valueOf(ctx), size.max) + 2; },
+      backgroundColor: function (ctx) { return window.VizTransform.isValidSize(valueOf(ctx)) ? fill : "#ffffff"; },
+      borderColor: c,
+      borderWidth: 1,
+    });
+  }
+
   /* ---------- グラフ上のコメント(点 + 引き出し線 + 吹き出し) ---------- */
 
   var NOTE_FONT = { size: 12, lineHeight: 1.45 };
@@ -662,6 +783,7 @@
         if (anyStacked) ds.stack = stk ? "stack-" + s.axis : "solo-" + i;
       } else {
         Object.assign(ds, { pointRadius: 4, pointHoverRadius: 6, borderColor: "#ffffff", borderWidth: 1 });
+        if (res.size) applyPointSize(ds, s, res.size, c);
       }
       if (!isCat) ds.parsing = false;
       return ds;
@@ -752,7 +874,8 @@
             callbacks: {
               label: function (ctx) {
                 var v = ctx.parsed.y;
-                return ctx.dataset.label + ": " + fmtNum(v);
+                var text = ctx.dataset.label + ": " + fmtNum(v);
+                return res.size ? [text, res.size.name + ": " + fmtNum(ctx.raw.size)] : text;
               },
             },
           },
@@ -770,6 +893,19 @@
       // コメントを分析の線より上に描くため、vizNotes を後に置く
       plugins: an ? [bgPlugin, footerPlugin, analysisPlugin, notesPlugin] : [bgPlugin, footerPlugin, notesPlugin],
     };
+    if (res.size) {
+      // 凡例の色見本は先頭の点の色になるので、系列の色にそろえる
+      config.options.plugins.legend.labels.generateLabels = function (chart) {
+        return Chart.defaults.plugins.legend.labels.generateLabels(chart).map(function (it) {
+          it.fillStyle = it.strokeStyle = seriesColor(res.series[it.datasetIndex]);
+          return it;
+        });
+      };
+      if (o.legend !== "none") {
+        config.plugins.push(sizeLegendPlugin);
+        config.options.plugins.vizSizeLegend = { name: res.size.name, max: res.size.max };
+      }
+    }
     if (hasRight) notes.push("右軸を使用しています。左右で目盛が異なるため、線の交差や高さの比較には意味がない点に注意してください。");
     var items = res.series.map(function (s) {
       return { key: s.colorKey, label: s.label, color: seriesColor(s), auto: color(s.colorIndex) };

@@ -26,7 +26,7 @@ test("書き出しと読み込みの往復", () => {
     load: { format: "csv", encoding: "shift_jis", sheetName: null, sheet: null, header: "yes", headerRow: 3, dataRow: 5, colNames: [null, "金額"], tz: "UTC", fyStart: 1 },
     columns: [{ index: 0, source: "日付", name: "日付", type: "datetime", dtFormat: "wareki" }],
     chart: {
-      chartType: "scatter", x: "日付", ys: [{ name: "金額", right: true }], agg: "sum", range: { from: 1, to: 2 },
+      chartType: "scatter", x: "日付", ys: [{ name: "金額", right: true }], agg: "sum", size: "人数", range: { from: 1, to: 2 },
       filters: [{ col: "地域", kind: "values", values: ["東", "西"], min: null, max: null }],
       labels: { title: "題" }, colors: { "y\u0000金額": "#112233", bad: "red" },
       annotations: [{ x: 5, y: 1, axis: "y2", text: "メモ", dx: 3, dy: -4, id: 9 }],
@@ -42,6 +42,7 @@ test("書き出しと読み込みの往復", () => {
   assert.equal(q.chart.chartType, "scatter");
   assert.deepEqual(q.chart.ys, [{ name: "金額", right: true }]);
   assert.deepEqual(q.chart.range, { from: 1, to: 2 });
+  assert.equal(q.chart.size, "人数");
   assert.deepEqual(q.chart.filters, p.chart.filters);
   assert.equal(q.chart.labels.title, "題");
   assert.equal(q.chart.labels.note, "");
@@ -57,6 +58,7 @@ test("欠けた値は既定値で補う", () => {
   assert.equal(q.load.fyStart, 4);
   assert.equal(q.chart.chartType, "line");
   assert.equal(q.chart.gapFactor, 3);
+  assert.equal(q.chart.size, null); // 点の大きさがない以前の形式
   assert.deepEqual(q.chart.ys, []);
   assert.equal(q.chart.histogram.rule, "auto");
 });
